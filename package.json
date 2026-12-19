@@ -1,8 +1,8 @@
 {
   "name": "micropilot-ide",
   "productName": "MicroPilot",
-  "version": "1.0.0",
-  "description": "MicroPilot — 现代化 MicroPython 集成开发环境（内置运行时，零依赖开箱即用）",
+  "version": "2.0.0-beta",
+  "description": "MicroPilot — 现代化 MicroPython 集成开发环境（内置运行时，零依赖开箱即用，支持 MCP 与插件）",
   "main": "electron/main.cjs",
   "author": "MicroPilot",
   "license": "MIT",
@@ -15,7 +15,10 @@
     "app": "electron .",
     "test:e2e": "node scripts/e2e.mjs",
     "pack": "npm run build && npm run icon && electron-builder --win --x64 --dir",
-    "dist": "npm run build && npm run icon && electron-builder --win --x64"
+    "dist": "npm run build && npm run icon && electron-builder --win --x64",
+    "test:features": "node scripts/feature-test.mjs",
+    "mcp": "node scripts/mcp-bridge.mjs",
+    "release:github": "node scripts/publish-release.mjs"
   },
   "devDependencies": {
     "@fontsource/inter": "^5.1.1",
@@ -69,6 +72,10 @@
           "!**/__pycache__/**",
           "!**/*.pyc"
         ]
+      },
+      {
+        "from": "scripts/mcp-bridge.mjs",
+        "to": "mcp-bridge.mjs"
       }
     ],
     "win": {

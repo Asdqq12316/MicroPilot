@@ -32,6 +32,8 @@ contextBridge.exposeInMainWorld('api', {
     openExternal: (url) => invoke('app:open-external', url),
     rendererReady: () => invoke('app:renderer-ready'),
     confirmClose: () => invoke('app:confirm-close'),
+    perfInfo: () => invoke('app:perf-info'),
+    reload: () => invoke('app:reload'),
     onRequestClose: (cb) => on('app:request-close', cb),
   },
   window: {
@@ -104,5 +106,19 @@ contextBridge.exposeInMainWorld('api', {
   serial: {
     onPortsRequest: (cb) => on('serial:ports-request', cb),
     selectPort: (portId) => invoke('serial:select-port', portId),
+  },
+  mcp: {
+    status: () => invoke('mcp:status'),
+    update: (opts) => invoke('mcp:update', opts),
+    onInvoke: (cb) => on('mcp:invoke', cb),
+    reply: (id, payload) => ipcRenderer.send('mcp:reply', { id, ...(payload || {}) }),
+  },
+  plugins: {
+    list: () => invoke('plugins:list'),
+    installSample: () => invoke('plugins:install-sample'),
+    installFolder: () => invoke('plugins:install-folder'),
+    installPath: (srcDir) => invoke('plugins:install-path', srcDir),
+    uninstall: (id) => invoke('plugins:uninstall', id),
+    openDir: () => invoke('plugins:open-dir'),
   },
 });

@@ -27,6 +27,17 @@ const DEFAULTS = {
   outputMaxLines: 2000,
   restoreSession: true,
   simFsPersist: true,
+  // 性能优化设置
+  perfMode: false,
+  animations: true,
+  lintDebounce: 520,
+  watcherInterval: 2600,
+  perfShowStats: false,
+  // MCP 连接接口
+  mcpEnabled: true,
+  mcpPort: 3927,
+  // 插件系统
+  pluginsDisabled: [],
 };
 
 let cache = null;
