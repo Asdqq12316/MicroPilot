@@ -40,7 +40,7 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 
 ## 下载与安装
 
-前往本仓库的 **Releases** 页面下载最新版本（64 位 Windows）：
+前往 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) 页面下载最新版本（64 位 Windows）：
 
 | 产物 | 说明 |
 | --- | --- |
@@ -165,6 +165,10 @@ MicroPilot 把原本需要用户自行准备的所有运行环境都内置到了
 环境要求：**Node.js 18+**（Windows / macOS / Linux）。项目已内置 Python 运行时（`runtime/python/`），从源码运行同样无需本机安装 Python。
 
 ```bash
+# 0. 克隆仓库
+git clone https://github.com/Asdqq12316/MicroPilot.git
+cd MicroPilot
+
 # 1. 安装依赖（若 Electron 二进制下载缓慢，可使用镜像）
 npm install
 # 仅当 electron 二进制未下载成功时执行：
@@ -307,6 +311,10 @@ MP_E2E_EXE=release/MicroPilot-Portable-1.0.0.exe MP_E2E_SHOTS=/tmp/mp-shots npm 
 - 模拟器文件系统保存在用户数据目录的 `simulator_fs/`，可在设备面板「重置模拟器」一键清空。
 - 卸载安装版时默认保留用户数据（设置、模拟器文件系统），如需彻底清除可手动删除 `%APPDATA%\MicroPilot`。
 - 电脑端运行、语法检查、模拟器与固件烧录默认全部使用内置 Python 运行时与内置 esptool；mip 安装在设备端由 MicroPython 固件执行。
+
+## 问题反馈
+
+遇到 Bug 或有功能建议，欢迎在 [Issues](https://github.com/Asdqq12316/MicroPilot/issues) 中反馈；也欢迎 Star 支持这个项目。
 
 ## 许可证
 
