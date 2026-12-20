@@ -1,34 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
-  Cpu, Folder, AlertCircle, CheckCircle2, AlertTriangle, Square, Play, Wifi, Activity,
+  Cpu, Folder, AlertCircle, CheckCircle2, AlertTriangle, Square, Play, Wifi,
 } from 'lucide-react';
-
-function fmtUptime(sec) {
-  const s = Math.max(0, Math.floor(sec || 0));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const r = s % 60;
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-}
 
 export default function StatusBar({
   deviceState, project, activeTab, cursor, problemCount, warningCount, progress, running,
   onDeviceClick, onProblemsClick, onToggleEol, settings, onZoomReset, onStop, onOpenPanel, toolchain,
 }) {
-  const [perf, setPerf] = useState(null);
-  const showPerf = !!(settings && settings.perfShowStats);
-  useEffect(() => {
-    if (!showPerf) { setPerf(null); return undefined; }
-    const tick = () => {
-      let mb = null;
-      try { if (performance && performance.memory) mb = Math.round(performance.memory.usedJSHeapSize / 1048576); } catch (e) { mb = null; }
-      setPerf({ mb, up: performance.now() / 1000 });
-    };
-    tick();
-    const t = setInterval(tick, 2000);
-    return () => clearInterval(t);
-  }, [showPerf]);
-
   const st = deviceState.status;
   const devLabel = st === 'connected' ? (deviceState.label || '已连接') : (st === 'connecting' ? '正在连接…' : '未连接设备');
   const lang = activeTab ? (/\.py$|\.mpy$/i.test(activeTab.name) ? 'MicroPython' : '纯文本') : 'MicroPython';
@@ -64,11 +42,6 @@ export default function StatusBar({
 
       <span className="status-spacer" />
 
-      {perf && (
-        <span className="status-item perf-stats" title="性能指标：渲染进程 JS 堆内存 · 界面运行时长（每 2 秒刷新）">
-          <Activity size={11} /> <span>{perf.mb != null ? `${perf.mb} MB` : '—'} · {fmtUptime(perf.up)}</span>
-        </span>
-      )}
       {running && (
         <span className="status-item accent"><Play size={11} /> <span>{running.kind === 'device' ? '设备运行中' : '电脑运行中'}</span></span>
       )}

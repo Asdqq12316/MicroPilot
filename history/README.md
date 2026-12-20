@@ -1,0 +1,36 @@
+# 历史版本归档（history）
+
+这里保存 MicroPilot 早期版本的全部源代码文件，方便对照、回退或研究旧实现。每个子目录都是对应版本发布时的完整源码快照（与当时 Git 提交中的文件一一对应，不含 `node_modules/`、构建产物与安装包）。
+
+> 说明：安装包（`.exe`）单文件超过 GitHub 仓库 100 MB 限制，因此不放入本目录，统一存放在 GitHub Releases，下表给出了下载入口与 SHA-256 校验值。
+
+## 版本一览
+
+| 版本 | 日期 | 状态 | 源码目录 | 安装包（GitHub Releases） |
+| --- | --- | --- | --- | --- |
+| **v1.1.0** | 2026-12-20 | 当前稳定版 | 仓库根目录 | 见 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) |
+| **v1.0.0** | 2026-12-19 | 已归档 | [`v1.0.0/`](v1.0.0/) | [v1.0.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.0.0) |
+| **v2.0.0-beta** | 2026-12-19 | 已归档（2.0 停止开发） | [`v2.0.0-beta/`](v2.0.0-beta/) | [v2.0.0-beta Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.0.0-beta) |
+
+## v1.0.0
+
+- 定位：首个正式版，零依赖 MicroPython IDE（内置 Python 3.13.14 + esptool 4.8.1、设备模拟器、58 项实用功能）。
+- 源码：`history/v1.0.0/`（对应提交 `eda4b7f`）。
+- 安装包：
+  - `MicroPilot-Setup-1.0.0.exe` — 139,296,433 字节，SHA-256 `7ed554c9002ae8cd886ff3ab04e33cfec12a268b937063d60286dc8736a5e21f`
+  - `MicroPilot-Portable-1.0.0.exe` — 126,312,527 字节，SHA-256 `e38e3d2820c6cee64755eedf77ace9abd3ac3109a0ce53e66fdef11ba4a64d1e`
+- 下载：<https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.0.0>
+
+## v2.0.0-beta
+
+- 定位：预发布实验版本，在 1.0.0 基础上试验性加入 MCP 连接接口（16 个工具）、性能优化设置与简单插件系统；因 2.0 方向调整已停止开发，仅作存档。
+- 源码：`history/v2.0.0-beta/`（对应提交 `c2418e3`），其中 `docs/release-notes-2.0.0-beta.md` 为该版本发布说明。
+- 安装包：
+  - `MicroPilot-Setup-2.0.0-beta.exe` — 139,302,270 字节，SHA-256 `7d4e6bdf9e4dc59ff41c44d19949b648609f8a3039f32a117d9b9b5682fe6012`
+  - `MicroPilot-Portable-2.0.0-beta.exe` — 126,326,724 字节，SHA-256 `7c0ff85c7a7148fe4e64df1dd25e33731ad036dea62050f47c774344047de937`
+- 下载：<https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.0.0-beta>
+
+## 约定
+
+- `history/` 内的文件为只读归档，不参与当前版本的构建与测试，也不随安装包分发。
+- 后续新版本若需要归档旧版本，请按 `history/v<版本号>/` 的格式新增目录，并在此处补充索引。

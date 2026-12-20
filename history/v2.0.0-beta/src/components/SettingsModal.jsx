@@ -1,0 +1,474 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Settings, Palette, Code2, Wrench, Cpu, CheckCircle2, AlertTriangle, RefreshCw, Moon, Sun, Monitor,
+  Gauge, Plug, Puzzle, Copy, FolderOpen, Trash2, RotateCcw, Eraser, Timer, Activity,
+} from 'lucide-react';
+import { Modal } from './ui';
+
+const NAV = [
+  { id: 'appearance', label: '外观', icon: Palette },
+  { id: 'editor', label: '编辑器', icon: Code2 },
+  { id: 'runtime', label: '运行环境', icon: Wrench },
+  { id: 'device', label: '设备与运行', icon: Cpu },
+  { id: 'perf', label: '性能', icon: Gauge },
+  { id: 'mcp', label: 'MCP 服务', icon: Plug },
+  { id: 'plugins', label: '插件', icon: Puzzle },
+];
+
+const ACCENTS = [
+  { id: 'blue', name: '海洋蓝', color: '#4d8dff' },
+  { id: 'violet', name: '星云紫', color: '#a78bfa' },
+  { id: 'emerald', name: '翡翠绿', color: '#34d399' },
+  { id: 'amber', name: '琥珀橙', color: '#fbbf24' },
+];
+
+const MCP_TOOL_NAMES = [
+  'get_state', 'get_editor_text', 'set_editor_text', 'insert_editor_text', 'open_file', 'run_code', 'stop_run',
+  'connect_device', 'disconnect_device', 'list_device_files', 'read_device_file', 'write_device_file',
+  'list_project_files', 'read_project_file', 'write_project_file', 'get_output',
+];
+
+function Row({ label, hint, children }) {
+  return (
+    <div className="set-row">
+      <div className="set-row-label">
+        <div className="srl-title">{label}</div>
+        {hint && <div className="srl-hint">{hint}</div>}
+      </div>
+      <div className="set-row-ctrl">{children}</div>
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange, label }) {
+  return (
+    <label className="switch-row">
+      <input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="switch" />
+      {label && <span>{label}</span>}
+    </label>
+  );
+}
+
+function jsonPath(p) {
+  return String(p || '').replace(/\\/g, '\\\\');
+}
+
+export default function SettingsModal({
+  settings: s, toolchain, info, onChange, onDetect, onClose,
+  plugins = [], onTogglePlugin, onReloadPlugins, onInstallSamplePlugin, onInstallPluginFolder,
+  onUninstallPlugin, onOpenPluginsDir, onClearLogs, onReloadWindow,
+}) {
+  const [tab, setTab] = useState('appearance');
+  const [detecting, setDetecting] = useState(false);
+  const [pyPath, setPyPath] = useState(s.pythonPath || '');
+  const [mcpStatus, setMcpStatus] = useState(null);
+  const [portText, setPortText] = useState(String(s.mcpPort || 3927));
+  const [copied, setCopied] = useState('');
+  const [perfInfo, setPerfInfo] = useState(null);
+
+  useEffect(() => { setPyPath(s.pythonPath || ''); }, [s.pythonPath]);
+  useEffect(() => { setPortText(String(s.mcpPort || 3927)); }, [s.mcpPort]);
+
+  const refreshMcp = async () => {
+    try { const st = await window.api.mcp.status(); setMcpStatus(st); } catch (e) { /* ignore */ }
+  };
+  useEffect(() => {
+    if (tab === 'mcp') refreshMcp();
+    if (tab === 'perf') {
+      window.api.app.perfInfo().then(setPerfInfo).catch(() => {});
+    }
+  }, [tab, s.mcpEnabled, s.mcpPort]);
+
+  const detect = async () => {
+    setDetecting(true);
+    try { await onDetect(pyPath.trim()); } catch (e) { /* ignore */ }
+    setDetecting(false);
+  };
+
+  const setMcpEnabled = async (v) => {
+    await onChange({ mcpEnabled: v });
+    await refreshMcp();
+  };
+  const applyPort = async () => {
+    const p = Math.max(1024, Math.min(65535, Number(portText) || 3927));
+    setPortText(String(p));
+    await onChange({ mcpPort: p });
+    await refreshMcp();
+  };
+
+  const httpUrl = (mcpStatus && mcpStatus.url) || `http://127.0.0.1:${s.mcpPort || 3927}/mcp`;
+  const httpCfg = `{\n  "mcpServers": {\n    "micropilot": {\n      "url": "${httpUrl}"\n    }\n  }\n}`;
+  const stdioCfg = `{\n  "mcpServers": {\n    "micropilot": {\n      "command": "node",\n      "args": ["${jsonPath((info && info.mcpBridgePath) || 'scripts/mcp-bridge.mjs')}"]\n    }\n  }\n}`;
+  const copyText = async (text, tag) => {
+    try { await window.api.clipboard.writeText(text); setCopied(tag); setTimeout(() => setCopied(''), 1800); } catch (e) { /* ignore */ }
+  };
+
+  const py = toolchain && toolchain.python;
+  const esptool = toolchain && toolchain.esptool;
+
+  return (
+    <Modal
+      title="设置"
+      icon={Settings}
+      size="xl"
+      onClose={onClose}
+      bodyClass="settings-body"
+      footer={(
+        <>
+          <span className="foot-left">MicroPilot v{info && info.version} · 所有修改即时生效并自动保存</span>
+          <button className="btn primary" onClick={onClose}>完成</button>
+        </>
+      )}
+    >
+      <div className="settings-layout">
+        <nav className="settings-nav">
+          {NAV.map((n) => {
+            const Icon = n.icon;
+            return (
+              <button key={n.id} className={`set-nav-item ${tab === n.id ? 'active' : ''}`} onClick={() => setTab(n.id)}>
+                <Icon size={15} /> {n.label}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="settings-content">
+          {tab === 'appearance' && (
+            <>
+              <div className="set-section-title">主题与配色</div>
+              <Row label="界面主题" hint="选择暗色、亮色，或跟随系统外观自动切换">
+                <div className="seg">
+                  <button className={s.theme === 'dark' ? 'active' : ''} onClick={() => onChange({ theme: 'dark' })}><Moon size={12} /> 暗色</button>
+                  <button className={s.theme === 'light' ? 'active' : ''} onClick={() => onChange({ theme: 'light' })}><Sun size={12} /> 亮色</button>
+                  <button className={s.theme === 'system' ? 'active' : ''} onClick={() => onChange({ theme: 'system' })}><Monitor size={12} /> 跟随系统</button>
+                </div>
+              </Row>
+              <Row label="强调色" hint="用于按钮、选中状态、进度条与编辑器光标">
+                <div className="accent-row">
+                  {ACCENTS.map((a) => (
+                    <button
+                      key={a.id}
+                      className={`accent-swatch ${s.accent === a.id ? 'active' : ''}`}
+                      onClick={() => onChange({ accent: a.id })}
+                      title={a.name}
+                    >
+                      <span className="sw-dot" style={{ background: a.color }} />
+                      <span>{a.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </Row>
+              <Row label="界面缩放" hint="也可以使用 Ctrl+= / Ctrl+- / Ctrl+0 快速调整">
+                <div className="seg">
+                  {[0.9, 1, 1.1, 1.25].map((v) => (
+                    <button key={v} className={Math.abs((s.uiScale || 1) - v) < 0.001 ? 'active' : ''} onClick={() => onChange({ uiScale: v })}>{Math.round(v * 100)}%</button>
+                  ))}
+                </div>
+              </Row>
+              <div className="set-section-title">编辑器外观</div>
+              <Row label="字体大小" hint={`当前 ${s.fontSize} px`}>
+                <div className="range-row">
+                  <input type="range" min="11" max="22" step="1" value={s.fontSize} onChange={(e) => onChange({ fontSize: Number(e.target.value) })} />
+                  <span className="range-val">{s.fontSize}px</span>
+                </div>
+              </Row>
+              <Row label="缩略图" hint="在编辑器右侧显示代码缩略图（性能模式下自动关闭）">
+                <Toggle checked={s.minimap} onChange={(v) => onChange({ minimap: v })} />
+              </Row>
+              <Row label="自动换行" hint="长行在编辑器宽度内自动折行">
+                <Toggle checked={s.wordWrap} onChange={(v) => onChange({ wordWrap: v })} />
+              </Row>
+              <Row label="粘性滚动" hint="滚动时把当前函数或类定义固定在编辑器顶部（性能模式下自动关闭）">
+                <Toggle checked={s.stickyScroll} onChange={(v) => onChange({ stickyScroll: v })} />
+              </Row>
+            </>
+          )}
+
+          {tab === 'editor' && (
+            <>
+              <div className="set-section-title">缩进与保存</div>
+              <Row label="Tab 宽度" hint="一个缩进层级对应的空格数（MicroPython 推荐 4）">
+                <div className="seg">
+                  {[2, 4, 8].map((v) => (
+                    <button key={v} className={s.tabSize === v ? 'active' : ''} onClick={() => onChange({ tabSize: v })}>{v} 空格</button>
+                  ))}
+                </div>
+              </Row>
+              <Row label="自动保存" hint="停止输入一段时间后自动保存已修改的文件">
+                <Toggle checked={s.autoSave} onChange={(v) => onChange({ autoSave: v })} />
+              </Row>
+              <Row label="自动保存延迟" hint="单位毫秒，仅在开启自动保存时生效">
+                <input className="input num" type="number" min="300" max="10000" step="100" value={s.autoSaveDelay} onChange={(e) => onChange({ autoSaveDelay: Math.max(300, Math.min(10000, Number(e.target.value) || 1200)) })} />
+              </Row>
+              <div className="set-section-title">智能提示与检查</div>
+              <Row label="自动补全" hint="输入时自动弹出 MicroPython API 与代码片段补全">
+                <Toggle checked={s.autoComplete} onChange={(v) => onChange({ autoComplete: v })} />
+              </Row>
+              <Row label="参数提示" hint="调用函数时在光标下方显示参数列表与当前参数">
+                <Toggle checked={s.parameterHints} onChange={(v) => onChange({ parameterHints: v })} />
+              </Row>
+              <Row label="实时语法检查" hint="编辑时基于 Python AST 检查语法，并在问题面板中汇总">
+                <Toggle checked={s.lint} onChange={(v) => onChange({ lint: v })} />
+              </Row>
+              <Row label="恢复上次会话" hint="启动时恢复上次打开的项目、标签页与未保存内容">
+                <Toggle checked={s.restoreSession} onChange={(v) => onChange({ restoreSession: v })} />
+              </Row>
+            </>
+          )}
+
+          {tab === 'runtime' && (
+            <>
+              <div className="set-section-title">Python 解释器</div>
+              <div className="callout" style={{ marginBottom: 14 }}>
+                <Wrench size={15} />
+                <div>MicroPilot 已内置便携 Python 运行时与 esptool，电脑端运行、语法检查、模拟器与固件烧录开箱即用，无需安装或配置任何环境。下方仅用于指定自定义 Python 路径（可选）。</div>
+              </div>
+              <div className="field">
+                <div className="field-label">自定义 Python 路径（可选）</div>
+                <div className="row-gap">
+                  <input className="input mono" placeholder="留空即使用内置运行时" value={pyPath} onChange={(e) => setPyPath(e.target.value)} spellCheck={false} />
+                  <button className="btn" onClick={detect} disabled={detecting}>
+                    {detecting ? <span className="btn-spin" /> : <RefreshCw size={13} />} 重新检测
+                  </button>
+                </div>
+                <div className="field-hint">内置运行时始终优先；仅当需要改用其他 Python 解释器时填写路径并点击「重新检测」。</div>
+              </div>
+              <div className="tool-cards">
+                <div className={`tool-card ${py && py.available ? 'ok' : 'bad'}`}>
+                  <div className="tc-head">
+                    {py && py.available ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+                    <b>Python 解释器</b>
+                  </div>
+                  {py && py.available ? (
+                    <>
+                      <div className="tc-main">Python {py.version}{py.bundled ? ' · 内置运行时' : ''}</div>
+                      <div className="tc-sub mono">{py.path || py.launcher}</div>
+                    </>
+                  ) : (
+                    <div className="tc-sub">未找到可用的 Python，请重新安装 MicroPilot。</div>
+                  )}
+                </div>
+                <div className={`tool-card ${esptool && esptool.available ? 'ok' : 'bad'}`}>
+                  <div className="tc-head">
+                    {esptool && esptool.available ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+                    <b>esptool 烧录工具</b>
+                  </div>
+                  {esptool && esptool.available ? (
+                    <>
+                      <div className="tc-main">esptool {esptool.version}</div>
+                      <div className="tc-sub">固件烧录向导已可用</div>
+                    </>
+                  ) : (
+                    <div className="tc-sub">未检测到 esptool，可点击「重新检测」检查内置运行时。</div>
+                  )}
+                </div>
+              </div>
+              <div className="set-section-title">输出面板</div>
+              <Row label="最多保留日志条数" hint="超出后自动丢弃最早的记录">
+                <input className="input num" type="number" min="200" max="10000" step="100" value={s.outputMaxLines} onChange={(e) => onChange({ outputMaxLines: Math.max(200, Math.min(10000, Number(e.target.value) || 2000)) })} />
+              </Row>
+            </>
+          )}
+
+          {tab === 'device' && (
+            <>
+              <div className="set-section-title">串口与连接</div>
+              <Row label="默认波特率" hint="连接串口设备时使用；ESP32 常用 115200">
+                <select className="select" value={s.baudRate} onChange={(e) => onChange({ baudRate: Number(e.target.value) })}>
+                  {[9600, 57600, 115200, 230400, 460800, 921600].map((b) => <option key={b} value={b}>{b}</option>)}
+                </select>
+              </Row>
+              <Row label="连接后自动读取设备文件" hint="连接完成时列出设备上的全部文件">
+                <Toggle checked={s.autoReadDeviceFiles} onChange={(v) => onChange({ autoReadDeviceFiles: v })} />
+              </Row>
+              <div className="set-section-title">运行与传输</div>
+              <Row label="运行前软复位设备" hint="每次运行脚本前先软复位，确保从干净状态开始（类似 Thonny 的行为）">
+                <Toggle checked={s.softResetBeforeRun} onChange={(v) => onChange({ softResetBeforeRun: v })} />
+              </Row>
+              <Row label="上传分块大小" hint="上传文件时每次写入设备的字节数；较大分块更快，较小分块对内存紧张的设备更友好">
+                <select className="select" value={s.uploadChunkSize} onChange={(e) => onChange({ uploadChunkSize: Number(e.target.value) })}>
+                  {[1024, 2048, 4096, 8192].map((b) => <option key={b} value={b}>{b} 字节</option>)}
+                </select>
+              </Row>
+              <Row label="删除前确认" hint="删除项目文件或设备文件前弹出确认对话框">
+                <Toggle checked={s.confirmDelete} onChange={(v) => onChange({ confirmDelete: v })} />
+              </Row>
+            </>
+          )}
+
+          {tab === 'perf' && (
+            <>
+              <div className="set-section-title">性能优化</div>
+              <div className="callout" style={{ marginBottom: 12 }}>
+                <Gauge size={15} />
+                <div>性能模式会关闭缩略图、粘性滚动、界面动画与平滑光标，并把语法检查延迟与外部修改检测间隔加倍，适合低配电脑或超大项目。所有选项即时生效。</div>
+              </div>
+              <Row label="性能模式" hint="一键切换到轻量渲染配置（推荐低配电脑 / 远程桌面 / 超大项目开启）">
+                <Toggle checked={!!s.perfMode} onChange={(v) => onChange({ perfMode: v })} label={s.perfMode ? '已开启' : '标准'} />
+              </Row>
+              <Row label="界面动画与过渡" hint="菜单、弹窗、通知与面板的过渡动画；关闭后操作反馈更干脆">
+                <Toggle checked={s.animations !== false} onChange={(v) => onChange({ animations: v })} />
+              </Row>
+              <Row label="语法检查延迟" hint="停止输入后等待多久执行语法检查；越大越省 CPU，实时波浪线出现稍慢">
+                <div className="seg">
+                  {[{ v: 200, l: '200 ms' }, { v: 520, l: '520 ms' }, { v: 1000, l: '1000 ms' }].map((o) => (
+                    <button key={o.v} className={Number(s.lintDebounce) === o.v ? 'active' : ''} onClick={() => onChange({ lintDebounce: o.v })}>{o.l}</button>
+                  ))}
+                </div>
+              </Row>
+              <Row label="外部修改检测间隔" hint="定时检查已打开文件是否被其他程序修改；关闭后不再轮询磁盘">
+                <select className="select" value={Number(s.watcherInterval == null ? 2600 : s.watcherInterval)} onChange={(e) => onChange({ watcherInterval: Number(e.target.value) })}>
+                  <option value={2600}>2.6 秒（默认）</option>
+                  <option value={5000}>5 秒</option>
+                  <option value={10000}>10 秒</option>
+                  <option value={0}>关闭检测</option>
+                </select>
+              </Row>
+              <Row label="状态栏显示性能指标" hint="在状态栏右侧显示渲染进程内存占用与界面运行时长，每 2 秒刷新">
+                <Toggle checked={!!s.perfShowStats} onChange={(v) => onChange({ perfShowStats: v })} />
+              </Row>
+
+              <div className="set-section-title">启动耗时与内存</div>
+              <div className="perf-card">
+                <div className="perf-row">
+                  <span><Timer size={13} /> 上次启动耗时</span>
+                  <b>{perfInfo ? `${perfInfo.startupMs} ms` : '统计中…'}</b>
+                </div>
+                {perfInfo && perfInfo.phases && perfInfo.phases.length > 0 && (
+                  <div className="perf-phases">
+                    {perfInfo.phases.map((p) => (
+                      <span className="chip" key={p.label}>{p.label} {p.ms} ms</span>
+                    ))}
+                  </div>
+                )}
+                {perfInfo && (
+                  <div className="perf-row muted">
+                    <span><Activity size={13} /> 主进程已运行</span>
+                    <span>{Math.floor((perfInfo.uptimeSec || 0) / 60)} 分 {(perfInfo.uptimeSec || 0) % 60} 秒 · 主进程内存 {Math.round(((perfInfo.memory && perfInfo.memory.rss) || 0) / 1048576)} MB</span>
+                  </div>
+                )}
+              </div>
+              <div className="perf-actions">
+                <button className="btn" onClick={() => { if (onClearLogs) onClearLogs(); }}><Eraser size={13} /> 清空输出缓存</button>
+                <button className="btn" onClick={() => { if (onReloadWindow) onReloadWindow(); }}><RotateCcw size={13} /> 重载界面并释放内存</button>
+              </div>
+              <div className="field-hint" style={{ marginTop: 8 }}>重载界面会重新加载渲染进程（已打开的标签与项目会自动恢复），通常可回收数十 MB 内存。</div>
+            </>
+          )}
+
+          {tab === 'mcp' && (
+            <>
+              <div className="set-section-title">MCP 连接接口</div>
+              <div className="callout" style={{ marginBottom: 12 }}>
+                <Plug size={15} />
+                <div>MicroPilot 内置本地 <b>MCP（Model Context Protocol）</b> 服务，让 Claude、Cursor 等 AI 客户端连接 IDE：读写编辑器、运行 MicroPython 代码、管理设备文件与项目文件。服务只监听本机 <span className="mono">127.0.0.1</span>，不会暴露到局域网。</div>
+              </div>
+              <Row label="启用 MCP 服务" hint="关闭后端口立即释放；修改端口后自动重启服务">
+                <Toggle checked={s.mcpEnabled !== false} onChange={setMcpEnabled} />
+              </Row>
+              <Row label="监听端口" hint="默认 3927；若被占用会自动尝试后续端口">
+                <div className="row-gap">
+                  <input className="input num" type="number" min="1024" max="65535" value={portText} onChange={(e) => setPortText(e.target.value)} style={{ width: 96 }} />
+                  <button className="btn" onClick={applyPort}>应用</button>
+                </div>
+              </Row>
+              <div className={`tool-card ${mcpStatus && mcpStatus.running ? 'ok' : 'bad'}`} style={{ marginTop: 6 }}>
+                <div className="tc-head">
+                  {mcpStatus && mcpStatus.running ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+                  <b>服务状态</b>
+                </div>
+                {mcpStatus && mcpStatus.running ? (
+                  <>
+                    <div className="tc-main">运行中 · {mcpStatus.tools} 个工具</div>
+                    <div className="tc-sub mono">{mcpStatus.url}</div>
+                    <div className="tc-sub">已处理请求 {mcpStatus.requests} 次{mcpStatus.errors ? ` · 失败 ${mcpStatus.errors} 次` : ''}</div>
+                  </>
+                ) : (
+                  <div className="tc-sub">{mcpStatus && mcpStatus.enabled ? `未启动${mcpStatus.lastError ? '：' + mcpStatus.lastError : ''}` : '服务已关闭'}</div>
+                )}
+              </div>
+
+              <div className="set-section-title">客户端配置</div>
+              <div className="mcp-cfg">
+                <div className="mcp-cfg-head">
+                  <b>方式一：Streamable HTTP（推荐，Cursor / Windsurf 等）</b>
+                  <button className="link-btn" onClick={() => copyText(httpCfg, 'http')}><Copy size={12} /> {copied === 'http' ? '已复制' : '复制配置'}</button>
+                </div>
+                <pre className="code-box">{httpCfg}</pre>
+              </div>
+              <div className="mcp-cfg">
+                <div className="mcp-cfg-head">
+                  <b>方式二：stdio 桥接（Claude Desktop / Claude Code 等）</b>
+                  <button className="link-btn" onClick={() => copyText(stdioCfg, 'stdio')}><Copy size={12} /> {copied === 'stdio' ? '已复制' : '复制配置'}</button>
+                </div>
+                <pre className="code-box">{stdioCfg}</pre>
+                <div className="field-hint">stdio 桥接需要本机安装 Node.js；它会把 stdio 消息转发到上面的 HTTP 地址。</div>
+              </div>
+              <div className="set-section-title">可用工具</div>
+              <div className="mcp-tools">
+                {MCP_TOOL_NAMES.map((t) => <span className="chip mono" key={t}>{t}</span>)}
+              </div>
+              <div className="field-hint" style={{ marginTop: 8 }}>示例：让 AI 调用 <span className="mono">run_code</span> 运行一段代码并返回输出，或调用 <span className="mono">write_project_file</span> 生成 <span className="mono">main.py</span>。修改设置后若状态未刷新，重新打开本页即可。</div>
+            </>
+          )}
+
+          {tab === 'plugins' && (
+            <>
+              <div className="set-section-title">插件系统</div>
+              <div className="callout" style={{ marginBottom: 12 }}>
+                <Puzzle size={15} />
+                <div>插件放在用户数据目录的 <span className="mono">plugins/</span> 文件夹中，每个插件包含 <span className="mono">plugin.json</span> 与 <span className="mono">index.js</span>。启用后其命令会出现在命令面板（Ctrl+Shift+P）的「插件」分类与「工具」菜单中。</div>
+              </div>
+              <div className="plugin-toolbar">
+                <button className="btn" onClick={() => onOpenPluginsDir && onOpenPluginsDir()}><FolderOpen size={13} /> 打开插件目录</button>
+                <button className="btn" onClick={() => onInstallSamplePlugin && onInstallSamplePlugin()}><Puzzle size={13} /> 安装示例插件</button>
+                <button className="btn" onClick={() => onInstallPluginFolder && onInstallPluginFolder()}><FolderOpen size={13} /> 从文件夹安装…</button>
+                <button className="btn" onClick={() => onReloadPlugins && onReloadPlugins()}><RefreshCw size={13} /> 重新加载</button>
+              </div>
+              {info && info.pluginsDir && <div className="field-hint" style={{ margin: '6px 0 10px' }}>插件目录：<span className="mono">{info.pluginsDir}</span></div>}
+              {(!plugins || plugins.length === 0) ? (
+                <div className="plugin-empty">
+                  <Puzzle size={22} />
+                  <div>还没有安装插件</div>
+                  <div className="field-hint">点击上方「安装示例插件」即可体验：插入文件头注释、统计代码行数、插入 LED 闪烁模板。</div>
+                </div>
+              ) : (
+                <div className="plugin-list">
+                  {plugins.map((p) => (
+                    <div className={`plugin-card ${p.enabled ? '' : 'off'}`} key={p.id}>
+                      <div className="plugin-head">
+                        <div className="plugin-title">
+                          <Puzzle size={15} />
+                          <b>{p.name}</b>
+                          <span className="chip">v{p.version}</span>
+                          {!p.enabled && <span className="chip">已禁用</span>}
+                          {p.error && <span className="chip red">加载出错</span>}
+                        </div>
+                        <div className="plugin-ops">
+                          <Toggle checked={p.enabled} onChange={(v) => onTogglePlugin && onTogglePlugin(p.id, v)} />
+                          <button className="icon-btn sm" title="卸载插件" onClick={() => onUninstallPlugin && onUninstallPlugin(p.id)}><Trash2 size={13} /></button>
+                        </div>
+                      </div>
+                      {p.description && <div className="plugin-desc">{p.description}</div>}
+                      <div className="plugin-meta">
+                        <span className="mono">{p.id}</span>
+                        {p.author ? <span> · 作者 {p.author}</span> : null}
+                        <span> · {p.commands && p.commands.length ? `${p.commands.length} 条命令` : '无命令'}</span>
+                      </div>
+                      {p.commands && p.commands.length > 0 && p.enabled && (
+                        <div className="plugin-cmds">
+                          {p.commands.map((c) => <span className="chip accent" key={c.id}>{c.title}</span>)}
+                        </div>
+                      )}
+                      {p.error && <div className="plugin-err">{p.error}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}

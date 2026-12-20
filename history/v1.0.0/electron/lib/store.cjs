@@ -1,0 +1,76 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { app } = require('electron');
+
+const DEFAULTS = {
+  theme: 'dark',
+  accent: 'blue',
+  fontSize: 14,
+  uiScale: 1,
+  tabSize: 4,
+  wordWrap: false,
+  minimap: true,
+  autoSave: false,
+  autoSaveDelay: 1200,
+  lint: true,
+  autoComplete: true,
+  parameterHints: true,
+  stickyScroll: true,
+  baudRate: 115200,
+  softResetBeforeRun: true,
+  autoReadDeviceFiles: true,
+  pythonPath: '',
+  recentProjects: [],
+  confirmDelete: true,
+  uploadChunkSize: 4096,
+  outputMaxLines: 2000,
+  restoreSession: true,
+  simFsPersist: true,
+};
+
+let cache = null;
+let filePath = null;
+
+function init() {
+  filePath = path.join(app.getPath('userData'), 'settings.json');
+  let saved = {};
+  try {
+    if (fs.existsSync(filePath)) saved = JSON.parse(fs.readFileSync(filePath, 'utf8')) || {};
+  } catch (e) {
+    saved = {};
+  }
+  cache = { ...DEFAULTS, ...saved };
+  if (!Array.isArray(cache.recentProjects)) cache.recentProjects = [];
+  return cache;
+}
+
+function get() {
+  if (!cache) init();
+  return cache;
+}
+
+function set(partial) {
+  if (!cache) init();
+  cache = { ...cache, ...(partial || {}) };
+  try {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(cache, null, 2), 'utf8');
+  } catch (e) {
+    /* ignore write errors, keep in-memory */
+  }
+  return cache;
+}
+
+function addRecent(projectPath) {
+  if (!projectPath) return get().recentProjects;
+  const list = get().recentProjects.filter((p) => p.path !== projectPath);
+  list.unshift({ path: projectPath, name: path.basename(projectPath), at: Date.now() });
+  return set({ recentProjects: list.slice(0, 10) }).recentProjects;
+}
+
+function removeRecent(projectPath) {
+  return set({ recentProjects: get().recentProjects.filter((p) => p.path !== projectPath) }).recentProjects;
+}
+
+module.exports = { DEFAULTS, init, get, set, addRecent, removeRecent };

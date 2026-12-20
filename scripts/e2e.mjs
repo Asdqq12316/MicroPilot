@@ -72,7 +72,7 @@ try {
   await main.waitForTimeout(900);
   await step('welcome page renders', async () => {
     await main.waitForSelector('.welcome');
-    await waitBody('61 项实用功能');
+    await waitBody('58 项实用功能');
     await shot('01-welcome');
   });
 

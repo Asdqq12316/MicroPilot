@@ -4,14 +4,13 @@ import {
   Upload, HardDriveDownload, Package, Flame, Settings, Search, ListTree, LayoutGrid, Terminal, Keyboard, Info,
   Command, FileText, FolderSync, FileUp, Sun, Moon, Eye, WrapText, ZoomIn, ZoomOut, Bug, Wrench, AlertCircle,
   PanelLeft, PanelBottom, Pencil, Trash2, Copy, ExternalLink, FileCode2, Code2, Eraser, History, Monitor, Box,
-  ArrowDown, Sparkles, Files, Replace, Hash, Power, FolderTree, FileSearch, ChevronRight, Puzzle,
+  ArrowDown, Sparkles, Files, Replace, Hash, Power, FolderTree, FileSearch, ChevronRight,
 } from 'lucide-react';
 import { DeviceService, INITIAL_STATE } from './device/DeviceService';
 import { bytesToBase64 } from './device/transport';
 import { parseSymbols } from './lib/pythonSymbols';
 import { basename, dirname, joinLocal, formatBytes, nowTime } from './lib/format';
 import { toModelUri } from './lib/monacoUtil';
-import { loadPlugins } from './lib/plugins';
 import { FEATURE_COUNT } from './data/features';
 import TitleBar from './components/TitleBar';
 import ActivityBar from './components/ActivityBar';
@@ -75,16 +74,11 @@ export default function App() {
   const [tasks, setTasks] = useState({ upload: null, sync: null, backup: null });
   const [serialPicker, setSerialPicker] = useState(null);
   const [autoScroll, setAutoScroll] = useState(true);
-  const [plugins, setPlugins] = useState([]);
 
   // ---- refs (latest values for async callbacks / global listeners)
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
   const activeIdRef = useRef(activeTabId); activeIdRef.current = activeTabId;
   const settingsRef = useRef(settings); settingsRef.current = settings;
-  const infoRef = useRef(info); infoRef.current = info;
-  const pluginsRef = useRef(plugins); pluginsRef.current = plugins;
-  const pluginCmdsRef = useRef([]);
-  const mcpHandlersRef = useRef({});
   const projectRef = useRef(project); projectRef.current = project;
   const logsRef = useRef(logs); logsRef.current = logs;
   const runningRef = useRef(null);
@@ -177,10 +171,8 @@ export default function App() {
       if ('pythonPath' in partial) {
         try { const tc = await window.api.tools.get(); if (mountedRef.current) setToolchain(tc); } catch (e) { /* ignore */ }
       }
-      return full;
     } catch (e) {
       addToast('error', '保存设置失败：' + e.message);
-      return null;
     }
   }
 
@@ -205,233 +197,6 @@ export default function App() {
     } catch (e) {
       addToast('error', '检测工具链失败：' + e.message);
     }
-  }
-
-  // =========================================================================
-  // Plugins (simple plugin system)
-  // =========================================================================
-  function pluginInsertText(text, replace) {
-    const t = String(text == null ? '' : text);
-    const e = editorRef.current;
-    const tab = currentTab();
-    if (e && tab) {
-      try {
-        const model = e.getModel();
-        if (model) {
-          if (replace) e.executeEdits('plugin', [{ range: model.getFullModelRange(), text: t, forceMoveMarkers: true }]);
-          else { const sel = e.getSelection(); e.executeEdits('plugin', [{ range: sel, text: t, forceMoveMarkers: true }]); e.focus(); }
-          return true;
-        }
-      } catch (err) { /* fall through to new untitled file */ }
-    }
-    const n = ++untitledSeqRef.current;
-    const fname = `plugin-${n}.py`;
-    const id = `untitled:${n}`;
-    setTabs((prev) => [...prev, { id, kind: 'untitled', name: fname, content: t, savedContent: '', dirty: !!t, eol: 'LF', modelPath: `untitled:///${encodeURIComponent(fname)}-${n}` }]);
-    setActiveTabId(id);
-    return true;
-  }
-
-  function makePluginApi(pluginId, register) {
-    return {
-      version: '1.0',
-      pluginId,
-      commands: { register: (id, title, run) => register(String(id), String(title), run) },
-      editor: {
-        getText: () => { const tab = currentTab(); return tab ? tab.content : ''; },
-        setText: (text) => pluginInsertText(text, true),
-        insertText: (text) => pluginInsertText(text, false),
-        getFileName: () => { const tab = currentTab(); return tab ? tab.name : ''; },
-      },
-      output: {
-        log: (t) => addLog('info', '[插件] ' + (t == null ? '' : t)),
-        info: (t) => addLog('info', '[插件] ' + (t == null ? '' : t)),
-        warn: (t) => addLog('warn', '[插件] ' + (t == null ? '' : t)),
-        error: (t) => addLog('error', '[插件] ' + (t == null ? '' : t)),
-      },
-      notify: {
-        info: (m) => addToast('info', String(m)),
-        success: (m) => addToast('success', String(m)),
-        warn: (m) => addToast('warn', String(m)),
-        error: (m) => addToast('error', String(m)),
-      },
-    };
-  }
-
-  async function reloadPlugins(disabledList) {
-    const disabled = disabledList !== undefined ? disabledList : ((settingsRef.current && settingsRef.current.pluginsDisabled) || []);
-    try {
-      const res = await loadPlugins(disabled, (f, register) => makePluginApi(f.id, register));
-      pluginCmdsRef.current = res.commands || [];
-      if (mountedRef.current) setPlugins(res.plugins || []);
-      return res;
-    } catch (e) {
-      addToast('error', '加载插件失败：' + e.message);
-      return { plugins: [], commands: [] };
-    }
-  }
-
-  async function togglePlugin(id, enabled) {
-    const cur = (settingsRef.current && settingsRef.current.pluginsDisabled) || [];
-    const next = enabled ? cur.filter((x) => x !== id) : [...new Set([...cur, id])];
-    await updateSettings({ pluginsDisabled: next });
-    await reloadPlugins(next);
-    addToast('success', enabled ? '已启用插件，命令已加入命令面板' : '已禁用插件');
-  }
-  async function installSamplePlugin() {
-    try {
-      const p = await window.api.plugins.installSample();
-      await reloadPlugins();
-      addToast('success', `已安装示例插件「${p.name}」，按 Ctrl+Shift+P 搜索插件命令试用`);
-    } catch (e) { addToast('error', '安装示例插件失败：' + e.message); }
-  }
-  async function installPluginFromFolder() {
-    try {
-      const p = await window.api.plugins.installFolder();
-      if (!p) return;
-      await reloadPlugins();
-      addToast('success', `已安装插件「${p.name}」`);
-    } catch (e) { addToast('error', '安装插件失败：' + e.message); }
-  }
-  async function uninstallPlugin(id) {
-    try {
-      await window.api.plugins.uninstall(id);
-      const cur = ((settingsRef.current && settingsRef.current.pluginsDisabled) || []).filter((x) => x !== id);
-      await updateSettings({ pluginsDisabled: cur });
-      await reloadPlugins(cur);
-      addToast('success', '插件已卸载');
-    } catch (e) { addToast('error', '卸载插件失败：' + e.message); }
-  }
-  async function reloadPluginsManual() {
-    const res = await reloadPlugins();
-    addToast('success', `已重新加载 ${res.plugins.length} 个插件，共 ${res.commands.length} 条命令`);
-  }
-
-  // =========================================================================
-  // MCP bridge handlers (invoked from main process via window.api.mcp.onInvoke)
-  // =========================================================================
-  function mcpStateSnapshot() {
-    const tab = currentTab();
-    const st = deviceRef.current.state;
-    return {
-      app: 'MicroPilot',
-      version: (infoRef.current && infoRef.current.version) || '',
-      project: projectRef.current ? { name: projectRef.current.name, path: projectRef.current.path } : null,
-      activeFile: tab ? { name: tab.name, path: tab.path || null, kind: tab.kind, dirty: !!tab.dirty, language: /\.py$|\.mpy$/i.test(tab.name) ? 'micropython' : 'text' } : null,
-      tabs: tabsRef.current.map((t) => ({ name: t.name, path: t.path || null, kind: t.kind, dirty: !!t.dirty })),
-      device: { connected: st.status === 'connected', status: st.status, label: st.label || '', transport: st.transportKind || null, files: (st.files || []).length },
-      running: runningRef.current ? { kind: runningRef.current.kind, name: runningRef.current.name } : null,
-      theme: resolvedTheme,
-      plugins: pluginsRef.current.map((p) => ({ id: p.id, name: p.name, enabled: !!p.enabled, error: p.error || '' })),
-      mcp: { enabled: !!(settingsRef.current && settingsRef.current.mcpEnabled), port: (settingsRef.current && settingsRef.current.mcpPort) || 3927 },
-    };
-  }
-
-  async function mcpRunCode(params = {}) {
-    const p = params || {};
-    let code = typeof p.code === 'string' ? p.code : null;
-    let name = p.filename || '';
-    if (code == null) {
-      const tab = currentTab();
-      if (!tab) throw new Error('当前没有打开的文件，请传入 code 参数');
-      code = tab.content;
-      if (!name) name = tab.name;
-    }
-    if (!name) name = 'mcp_script.py';
-    if (runningRef.current) throw new Error('已有任务正在运行，请先停止');
-    let autoConnected = false;
-    if (!isConnected()) {
-      if (p.auto_connect === false) throw new Error('设备未连接，请先调用 connect_device');
-      await deviceRef.current.connect({ kind: 'sim', autoReadFiles: false });
-      autoConnected = true;
-    }
-    setPanelVisible(true); setPanelTab('output');
-    const streamKey = 'mcp-' + Date.now();
-    addLog('cmd', `▶ [MCP] 在设备上运行 ${name}`);
-    const runObj = { kind: 'device', startedAt: Date.now(), name };
-    runningRef.current = runObj; setRunning(runObj);
-    let stdout = '';
-    let stderr = '';
-    let timedOut = false;
-    const timeoutMs = Math.max(1000, Math.min(120000, Number(p.timeout_ms) || 20000));
-    let timer = null;
-    try {
-      const runPromise = deviceRef.current.runScript(code, {
-        filename: name,
-        softReset: p.soft_reset != null ? !!p.soft_reset : !!(settingsRef.current && settingsRef.current.softResetBeforeRun),
-        onStdout: (text) => { stdout += text; appendStream(streamKey, 'stdout', text); },
-      });
-      const timeoutPromise = new Promise((resolve) => {
-        timer = setTimeout(async () => {
-          timedOut = true;
-          try { await deviceRef.current.interrupt(); } catch (e) { /* ignore */ }
-          try { await runPromise; } catch (e) { /* ignore */ }
-          resolve({ stderr: '' });
-        }, timeoutMs);
-      });
-      const res = await Promise.race([runPromise, timeoutPromise]);
-      if (timer) clearTimeout(timer);
-      stderr = (res && res.stderr) || '';
-      if (timedOut) stderr = (stderr ? stderr + '\n' : '') + '[运行超时，已发送中断]';
-      if (stderr) appendStream(streamKey, 'stderr', stderr);
-      const interrupted = /KeyboardInterrupt|UserInterrupt/.test(stderr);
-      addLog(timedOut || interrupted ? 'warn' : 'success', timedOut ? `⏹ ${name} 运行超时，已中断` : interrupted ? `⏹ ${name} 已被中断` : `✔ ${name} 执行结束（MCP）`);
-      return { ok: !timedOut && !interrupted && !stderr.trim(), stdout, stderr, timed_out: timedOut, interrupted, auto_connected: autoConnected };
-    } catch (e) {
-      if (timer) clearTimeout(timer);
-      addLog('error', `✖ [MCP] 运行失败：${e.message}`);
-      throw e;
-    } finally {
-      runningRef.current = null;
-      setRunning(null);
-    }
-  }
-
-  async function mcpConnectDevice(params = {}) {
-    const st0 = deviceRef.current.state;
-    if (isConnected()) return { connected: true, already: true, label: st0.label || '', transport: st0.transportKind || null };
-    const kind = params.kind === 'serial' ? 'serial' : 'sim';
-    await deviceRef.current.connect({
-      kind,
-      baudRate: Number(params.baudRate) || (settingsRef.current && settingsRef.current.baudRate) || 115200,
-      autoReadFiles: !!(settingsRef.current && settingsRef.current.autoReadDeviceFiles),
-    });
-    const st = deviceRef.current.state;
-    return { connected: true, already: false, label: st.label || '', transport: st.transportKind || null, files: (st.files || []).length };
-  }
-
-  async function mcpListDeviceFiles() {
-    if (!isConnected()) throw new Error('设备未连接，请先调用 connect_device');
-    if (!((deviceRef.current.state.files || []).length)) { try { await deviceRef.current.refreshFiles(); } catch (e) { /* ignore */ } }
-    const files = deviceRef.current.state.files || [];
-    return { count: files.length, files: files.map((f) => ({ path: f.path, name: f.name, size: f.size == null ? null : f.size, is_dir: !!f.isDir })) };
-  }
-
-  async function mcpWriteDeviceFile(params = {}) {
-    if (!isConnected()) throw new Error('设备未连接，请先调用 connect_device');
-    const p = String(params.path || '').replace(/\\/g, '/');
-    if (!p) throw new Error('缺少 path 参数');
-    const content = String(params.content == null ? '' : params.content);
-    await deviceRef.current.uploadFile(p, content, { chunkSize: (settingsRef.current && settingsRef.current.uploadChunkSize) || 4096 });
-    return { ok: true, path: p.startsWith('/') ? p : '/' + p, chars: content.length };
-  }
-
-  async function mcpOpenFile(params = {}) {
-    const p = String(params.path || '').trim();
-    if (!p) throw new Error('缺少 path 参数');
-    const proj = projectRef.current;
-    const isAbs = /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith('/') || p.startsWith('\\\\');
-    let abs = p;
-    if (!isAbs) {
-      if (!proj) throw new Error('当前没有打开的项目，请使用绝对路径');
-      abs = joinLocal(proj.path, p);
-    }
-    const st = await window.api.fs.stat(abs);
-    if (!st.exists || st.isDir) throw new Error('文件不存在：' + abs);
-    const id = await openPath(abs);
-    if (!id) throw new Error('无法打开文件：' + abs);
-    const tab = tabsRef.current.find((t) => t.id === id);
-    return { ok: true, path: abs, name: tab ? tab.name : basename(abs) };
   }
 
   // =========================================================================
@@ -1381,8 +1146,6 @@ export default function App() {
     add('工具', '功能清单', () => setModal({ type: 'help', tab: 'features' }), { icon: Sparkles });
     add('工具', '快捷键速查', () => setModal({ type: 'help', tab: 'shortcuts' }), { icon: Keyboard });
     add('工具', '开发者工具', () => window.api.window.toggleDevTools(), { icon: Bug });
-    // 插件命令（来自用户数据目录 plugins/ 下已启用的插件）
-    for (const pc of pluginCmdsRef.current) add('插件', pc.title, pc.run, { icon: Puzzle });
     return cmds;
   }
   function openCommandPalette() { setPalette({ mode: 'commands', items: buildCommands() }); }
@@ -1465,93 +1228,6 @@ export default function App() {
     syncProject, backupDevice, resetSim, clearLogs, refreshDeviceFiles,
   };
 
-  // MCP tool handlers (kept fresh every render so they can read the latest state)
-  mcpHandlersRef.current = {
-    get_state: async () => mcpStateSnapshot(),
-    get_editor_text: async () => {
-      const tab = currentTab();
-      if (!tab) throw new Error('当前没有打开的文件');
-      return { name: tab.name, path: tab.path || null, kind: tab.kind, text: tab.content };
-    },
-    set_editor_text: async (params = {}) => {
-      const text = String(params.text == null ? '' : params.text);
-      const e = editorRef.current;
-      const tab = currentTab();
-      if (e && tab) {
-        const model = e.getModel();
-        if (model) {
-          e.executeEdits('mcp', [{ range: model.getFullModelRange(), text, forceMoveMarkers: true }]);
-          const cur = currentTab();
-          return { ok: true, name: cur ? cur.name : tab.name, chars: text.length };
-        }
-      }
-      const n = ++untitledSeqRef.current;
-      const fname = params.filename || `mcp-${n}.py`;
-      const id = `untitled:${n}`;
-      setTabs((prev) => [...prev, { id, kind: 'untitled', name: fname, content: text, savedContent: '', dirty: !!text, eol: 'LF', modelPath: `untitled:///${encodeURIComponent(fname)}-${n}` }]);
-      setActiveTabId(id);
-      return { ok: true, name: fname, chars: text.length, created: true };
-    },
-    insert_editor_text: async (params = {}) => {
-      const text = String(params.text == null ? '' : params.text);
-      const e = editorRef.current;
-      const tab = currentTab();
-      if (e && tab) {
-        const sel = e.getSelection();
-        e.executeEdits('mcp', [{ range: sel, text, forceMoveMarkers: true }]);
-        return { ok: true, name: tab.name, chars: text.length };
-      }
-      const n = ++untitledSeqRef.current;
-      const fname = `mcp-${n}.py`;
-      const id = `untitled:${n}`;
-      setTabs((prev) => [...prev, { id, kind: 'untitled', name: fname, content: text, savedContent: '', dirty: !!text, eol: 'LF', modelPath: `untitled:///${encodeURIComponent(fname)}-${n}` }]);
-      setActiveTabId(id);
-      return { ok: true, name: fname, chars: text.length, created: true };
-    },
-    open_file: mcpOpenFile,
-    run_code: mcpRunCode,
-    stop_run: async () => {
-      const r = runningRef.current;
-      if (!r) return { stopped: false, message: '当前没有正在运行的程序' };
-      if (r.kind === 'pc') { try { await window.api.py.stop(r.runId); } catch (e) { /* ignore */ } }
-      else { try { await deviceRef.current.interrupt(); } catch (e) { /* ignore */ } }
-      return { stopped: true, kind: r.kind, name: r.name };
-    },
-    connect_device: mcpConnectDevice,
-    disconnect_device: async () => {
-      if (!isConnected()) return { connected: false, already: true };
-      await deviceRef.current.disconnect();
-      return { connected: false };
-    },
-    list_device_files: mcpListDeviceFiles,
-    read_device_file: async (params = {}) => {
-      if (!isConnected()) throw new Error('设备未连接，请先调用 connect_device');
-      const p = String(params.path || '').replace(/\\/g, '/');
-      if (!p) throw new Error('缺少 path 参数');
-      const content = await deviceRef.current.readTextFile(p.startsWith('/') ? p : '/' + p);
-      return { path: p.startsWith('/') ? p : '/' + p, content };
-    },
-    write_device_file: mcpWriteDeviceFile,
-    get_output: async (params = {}) => {
-      const n = Math.max(1, Math.min(500, Number(params.lines) || 80));
-      const items = logsRef.current.slice(-n).map((e) => `[${e.time}] [${e.level}] ${e.text}`);
-      return { count: items.length, text: items.join('\n') };
-    },
-    file_written: async (params = {}) => {
-      const target = normPath(params.path);
-      const tab = tabsRef.current.find((t) => t.path && normPath(t.path) === target);
-      if (tab) {
-        try {
-          const res = await window.api.fs.readFile(tab.path);
-          const latest = tabsRef.current.find((t) => t.id === tab.id);
-          if (latest && !latest.dirty) patchTab(latest.id, { content: res.content, savedContent: res.content, dirty: false, mtime: res.mtime, eol: res.eol });
-        } catch (e) { /* ignore */ }
-      }
-      if (projectRef.current) setTreeToken((x) => x + 1);
-      return { ok: true };
-    },
-  };
-
   // startup
   useEffect(() => {
     let cancelled = false;
@@ -1568,7 +1244,6 @@ export default function App() {
         setInfo(inf);
         setToolchain(tc);
         setTemplates(tpls || []);
-        try { await reloadPlugins(s.pluginsDisabled || []); } catch (e) { /* ignore plugin errors */ }
         if (s.restoreSession) {
           try { await restoreSession(s); } catch (e) { /* ignore restore errors */ }
         }
@@ -1669,13 +1344,6 @@ export default function App() {
       window.api.py.onExit((d) => actionsRef.current.handlePyExit(d)),
       window.api.serial.onPortsRequest((ports) => { if (mountedRef.current) setSerialPicker({ ports: ports || [] }); }),
       window.api.app.onRequestClose(() => actionsRef.current.handleCloseRequest()),
-      window.api.mcp.onInvoke(({ id, method, params }) => {
-        const handler = mcpHandlersRef.current && mcpHandlersRef.current[method];
-        Promise.resolve()
-          .then(() => (handler ? handler(params || {}) : Promise.reject(new Error('未知的 MCP 方法：' + method))))
-          .then((result) => window.api.mcp.reply(id, { ok: true, result: result === undefined ? null : result }))
-          .catch((e) => window.api.mcp.reply(id, { ok: false, error: String((e && e.message) || e) }));
-      }),
     ];
     return () => unsubs.forEach((u) => { try { u && u(); } catch (e) { /* ignore */ } });
   }, []);
@@ -1714,12 +1382,6 @@ export default function App() {
     root.style.setProperty('--accent-2', a[2]);
     if (settings) { try { window.api.window.setZoom(settings.uiScale || 1); } catch (e) { /* ignore */ } }
   }, [resolvedTheme, settings && settings.accent, settings && settings.uiScale]);
-
-  // reduced motion / performance mode
-  useEffect(() => {
-    if (!settings) return;
-    document.documentElement.dataset.reducedMotion = (settings.animations === false || settings.perfMode) ? '1' : '0';
-  }, [settings && settings.animations, settings && settings.perfMode]);
 
   // persist layout
   useEffect(() => {
@@ -1774,11 +1436,9 @@ export default function App() {
     if (!activeTab || !settings || !settings.lint) return undefined;
     if (!/\.py$|\.mpy$/i.test(activeTab.name)) return undefined;
     const snapshot = activeTab;
-    const base = Math.max(150, Number(settings.lintDebounce) || 520);
-    const delay = settings.perfMode ? Math.max(base, 1000) : base;
-    const t = setTimeout(() => { runCheck(snapshot); }, delay);
+    const t = setTimeout(() => { runCheck(snapshot); }, 520);
     return () => clearTimeout(t);
-  }, [activeTab && activeTab.id, activeTab && activeTab.content, settings && settings.lint, settings && settings.lintDebounce, settings && settings.perfMode]);
+  }, [activeTab && activeTab.id, activeTab && activeTab.content, settings && settings.lint]);
 
   // auto save
   useEffect(() => {
@@ -1802,9 +1462,6 @@ export default function App() {
 
   // external modification watcher
   useEffect(() => {
-    const base = settings ? Number(settings.watcherInterval) : 2600;
-    const iv = (Number.isFinite(base) ? base : 2600) * (settings && settings.perfMode ? 2 : 1);
-    if (!settings || iv < 500) return undefined;
     const timer = setInterval(async () => {
       if (document.hidden || !settingsRef.current) return;
       const list = tabsRef.current.filter((t) => t.kind === 'file' && t.path && t.mtime);
@@ -1840,9 +1497,9 @@ export default function App() {
           }
         }
       }
-    }, iv);
+    }, 2600);
     return () => clearInterval(timer);
-  }, [settings && settings.watcherInterval, settings && settings.perfMode]);
+  }, []);
 
   // =========================================================================
   // Resizers
@@ -1961,10 +1618,6 @@ export default function App() {
       { label: '工具', items: [
         mi('设置…', Settings, 'Ctrl+,', openSettings),
         mi('重新检测工具链', Wrench, '', () => detectTools()),
-        ...(pluginCmdsRef.current.length ? [
-          { sep: true },
-          ...pluginCmdsRef.current.map((pc) => mi(pc.title, Puzzle, '', pc.run)),
-        ] : []),
         { sep: true },
         mi('功能清单', Sparkles, '', () => setModal({ type: 'help', tab: 'features' })),
         mi('快捷键速查', Keyboard, '', () => setModal({ type: 'help', tab: 'shortcuts' })),
@@ -2074,25 +1727,7 @@ export default function App() {
   if (modal) {
     const closeModal = () => setModal(null);
     if (modal.type === 'settings') {
-      modalNode = (
-        <SettingsModal
-          settings={settings}
-          toolchain={toolchain}
-          info={info}
-          onChange={updateSettings}
-          onDetect={detectTools}
-          onClose={closeModal}
-          plugins={plugins}
-          onTogglePlugin={togglePlugin}
-          onReloadPlugins={reloadPluginsManual}
-          onInstallSamplePlugin={installSamplePlugin}
-          onInstallPluginFolder={installPluginFromFolder}
-          onUninstallPlugin={uninstallPlugin}
-          onOpenPluginsDir={() => window.api.plugins.openDir()}
-          onClearLogs={clearLogs}
-          onReloadWindow={() => window.api.app.reload()}
-        />
-      );
+      modalNode = <SettingsModal settings={settings} toolchain={toolchain} info={info} onChange={updateSettings} onDetect={detectTools} onClose={closeModal} />;
     } else if (modal.type === 'newProject') {
       modalNode = (
         <NewProjectModal
