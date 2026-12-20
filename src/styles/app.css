@@ -395,3 +395,81 @@
 @media (max-width: 1120px) {
   .wc-grid { grid-template-columns: 1fr; }
 }
+
+/* ------------------------------------------------------------------ performance settings */
+[data-reduced-motion="1"] *, [data-reduced-motion="1"] *::before, [data-reduced-motion="1"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+.perf-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--bg-editor); display: flex; flex-direction: column; gap: 8px; }
+.perf-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--text-2); }
+.perf-row span { display: inline-flex; align-items: center; gap: 6px; }
+.perf-row b { color: var(--text); font-family: var(--font-mono); font-size: 12.5px; }
+.perf-row.muted { color: var(--text-4); font-size: 11px; }
+.perf-phases { display: flex; flex-wrap: wrap; gap: 5px; }
+.perf-phases .chip { font-family: var(--font-mono); font-size: 10px; }
+.perf-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.perf-stats { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); }
+
+/* ------------------------------------------------------------------ MCP settings */
+.mcp-cfg { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-editor); padding: 9px 11px; margin-bottom: 10px; }
+.mcp-cfg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+.mcp-cfg-head b { font-size: 11.5px; color: var(--text-2); font-weight: 600; }
+.code-box { margin: 0; padding: 9px 10px; border-radius: 8px; background: var(--bg-elev-2); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 11px; line-height: 1.55; color: var(--text-2); white-space: pre; overflow-x: auto; }
+.mcp-tools { display: flex; flex-wrap: wrap; gap: 5px; }
+.mcp-tools .chip { font-family: var(--font-mono); font-size: 10px; }
+
+/* ------------------------------------------------------------------ plugins settings */
+.plugin-toolbar { display: flex; flex-wrap: wrap; gap: 7px; }
+.plugin-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 14px; border: 1px dashed var(--border-strong); border-radius: 11px; color: var(--text-3); font-size: 12.5px; text-align: center; }
+.plugin-empty svg { color: var(--text-4); }
+.plugin-list { display: flex; flex-direction: column; gap: 8px; }
+.plugin-card { border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; background: var(--bg-editor); display: flex; flex-direction: column; gap: 5px; }
+.plugin-card.off { opacity: 0.68; }
+.plugin-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.plugin-title { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.plugin-title svg { color: var(--accent); flex: none; }
+.plugin-title b { font-size: 12.5px; color: var(--text); }
+.plugin-ops { display: flex; align-items: center; gap: 6px; flex: none; }
+.plugin-desc { font-size: 11.5px; color: var(--text-2); line-height: 1.55; }
+.plugin-meta { font-size: 11px; color: var(--text-4); line-height: 1.5; word-break: break-all; }
+.plugin-cmds { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.plugin-err { font-size: 11px; color: var(--red); line-height: 1.5; }
+
+/* ------------------------------------------------------------------ 2.1: MCP export & tutorial */
+.mcp-cfg-ops { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.mcp-export-msg { color: var(--green); word-break: break-all; }
+.mcp-tutorial { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-editor); padding: 10px 14px 12px; font-size: 12px; color: var(--text-2); line-height: 1.7; }
+.mcp-tutorial ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.mcp-tutorial ul { margin: 4px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; }
+.mcp-tutorial b { color: var(--text); font-weight: 600; }
+.mcp-tutorial .mono { font-family: var(--font-mono); font-size: 11px; color: var(--accent); background: var(--bg-hover); padding: 1px 4px; border-radius: 4px; }
+.mcp-tutorial-tip { margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--text-3); line-height: 1.65; }
+
+/* ------------------------------------------------------------------ 2.1: plugin manager */
+.switch-row.disabled { opacity: 0.45; cursor: not-allowed; }
+.plugin-status-item { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-status-item span { overflow: hidden; text-overflow: ellipsis; }
+.plugin-safemode { display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin-bottom: 10px; border: 1px solid rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.08); border-radius: 10px; color: var(--yellow); font-size: 12px; }
+.plugin-safemode > svg { flex: none; }
+.plugin-safemode > div { flex: 1; min-width: 0; }
+.plugin-safemode b { display: block; color: var(--text); font-size: 12px; margin-bottom: 2px; }
+.plugin-install-row { margin: 10px 0 6px; display: flex; flex-direction: column; gap: 5px; }
+.plugin-url-input { display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px 10px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--bg-editor); }
+.plugin-url-input > svg { color: var(--text-3); flex: none; }
+.plugin-url-input .input { flex: 1; border: none; background: transparent; height: 26px; padding: 0; outline: none; box-shadow: none; font-family: var(--font-mono); font-size: 11.5px; }
+.plugin-repair-report { margin: 8px 0; padding: 9px 12px; border: 1px solid rgba(var(--green-rgb), 0.35); background: rgba(var(--green-rgb), 0.08); border-radius: 10px; font-size: 11.5px; color: var(--text-2); line-height: 1.6; }
+.plugin-repair-report b { display: block; color: var(--green); margin-bottom: 2px; }
+.plugin-search-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.plugin-search-row > svg { color: var(--text-3); flex: none; }
+.plugin-search-row .input { height: 30px; max-width: 260px; }
+.plugin-search-row .field-hint { margin-left: auto; }
+.plugin-card.blocked { border-color: rgba(var(--red-rgb), 0.45); background: rgba(var(--red-rgb), 0.05); }
+.plugin-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.chip.perm { background: rgba(var(--accent-rgb), 0.1); color: var(--text-2); border-color: rgba(var(--accent-rgb), 0.18); }
+.chip.amber { background: rgba(251, 191, 36, 0.12); color: var(--yellow); }
+.plugin-findings { font-size: 10.5px; line-height: 1.55; border-left: 2px solid var(--border-strong); padding-left: 8px; }
+.plugin-findings .high { color: var(--red); }
+.plugin-findings .medium { color: var(--yellow); }

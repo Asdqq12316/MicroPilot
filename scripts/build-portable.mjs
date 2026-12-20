@@ -16,6 +16,12 @@ function opt(name, def = '') {
 }
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const version = opt('version', pkg.version);
+// NSIS 的 VIProductVersion 必须是 X.X.X.X 纯数字，预发布后缀（-beta/-rc）在此剥离
+const version4 = (() => {
+  const nums = String(version).replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  while (nums.length < 4) nums.push(0);
+  return nums.slice(0, 4).join('.');
+})();
 const appDir = path.resolve(root, opt('app-dir', 'release/win-unpacked'));
 const outFile = path.resolve(root, opt('out', `release/MicroPilot-Portable-${version}.exe`));
 const icon = path.resolve(root, 'build/icon.ico');
@@ -48,6 +54,7 @@ fs.mkdirSync(path.dirname(outFile), { recursive: true });
 const runArgs = [
   '/INPUTCHARSET', 'UTF8',
   `/DVERSION=${version}`,
+  `/DVERSION4=${version4}`,
   `/DAPPDIR=${appDir}`,
   `/DOUTFILE=${outFile}`,
   `/DICON=${icon}`,

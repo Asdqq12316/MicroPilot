@@ -12,6 +12,9 @@ const pyapi = require('./lib/pyapi.cjs');
 const flash = require('./lib/flash.cjs');
 const sim = require('./lib/sim.cjs');
 const projects = require('./lib/projects.cjs');
+const mcp = require('./lib/mcp.cjs');
+const plugins = require('./lib/plugins.cjs');
+const mcpDocs = require('./lib/mcp-docs.cjs');
 
 // Optional startup diagnostics: set MICROPILOT_STARTUP_LOG=<file> to append JSON lines with
 // millisecond timestamps relative to the moment this main module started executing.
@@ -38,6 +41,11 @@ let rendererReadyResolve = null;
 let pendingSerialCallback = null;
 let isQuitting = false;
 const MIN_SPLASH_MS = IS_TEST ? 600 : 1500;
+// 启动性能统计（设置 → 性能 中展示）
+const perfInfo = { startupMs: 0, phases: [], startedAt: Date.now() };
+// MCP 主进程 ↔ 渲染进程请求表
+let mcpSeq = 0;
+const mcpPending = new Map();
 
 // Allow tests / portable verification to isolate runtime data (settings, simulator files).
 if (process.env.MICROPILOT_USER_DATA) {
@@ -57,6 +65,46 @@ protocol.registerSchemesAsPrivileged([
 
 function sendToMain(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+}
+
+// 供 MCP 服务向渲染进程发起请求（读写编辑器、运行代码、操作设备等）
+function callRenderer(method, params) {
+  return new Promise((resolve, reject) => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      reject(new Error('MicroPilot 窗口尚未就绪'));
+      return;
+    }
+    const id = ++mcpSeq;
+    const timer = setTimeout(() => {
+      mcpPending.delete(id);
+      reject(new Error('界面响应超时：' + method));
+    }, 60000);
+    mcpPending.set(id, { resolve, reject, timer });
+    mainWindow.webContents.send('mcp:invoke', { id, method, params: params || {} });
+  });
+}
+
+function mcpBridgePath() {
+  if (process.resourcesPath) {
+    const packed = path.join(process.resourcesPath, 'mcp-bridge.mjs');
+    try { if (fs.existsSync(packed)) return packed; } catch (e) { /* ignore */ }
+  }
+  return path.join(__dirname, '..', 'scripts', 'mcp-bridge.mjs');
+}
+
+function mcpConfigs() {
+  const st = mcp.getStatus();
+  const port = st.port || store.get().mcpPort || 3927;
+  const url = st.url || `http://127.0.0.1:${port}/mcp`;
+  return mcpDocs.buildConfigs({ url, bridgePath: mcpBridgePath(), execPath: process.execPath, version: app.getVersion() });
+}
+
+async function applyMcpFromSettings(settings) {
+  try {
+    await mcp.apply({ enabled: settings.mcpEnabled !== false, port: settings.mcpPort, version: app.getVersion() });
+  } catch (e) {
+    /* MCP 启动失败不影响主流程，状态可在设置中查看 */
+  }
 }
 
 function splashSend(payload) {
@@ -181,22 +229,29 @@ function setupSerialPicker() {
 
 async function runStartup() {
   const t0 = Date.now();
+  perfInfo.startedAt = t0;
+  perfInfo.phases = [];
+  const mark = (label) => { perfInfo.phases.push({ label, ms: Date.now() - t0 }); };
   splashSend({ percent: 6, label: '加载应用配置', detail: '读取偏好设置与最近项目', step: 0 });
   await new Promise((r) => setTimeout(r, 20));
   const settings = store.init();
   startupMark('settings:loaded');
+  mark('加载配置');
 
   // Toolchain probing spawns Python/esptool and can take a while on cold disks, so run it in the
   // background while the workspace is prepared and the UI starts loading.
   splashSend({ percent: 16, label: '准备运行环境', detail: '初始化模拟器并检测 Python 与 esptool…', step: 1 });
   try { fs.mkdirSync(sim.fsDir(), { recursive: true }); } catch (e) { /* ignore */ }
+  try { plugins.ensureDir(); } catch (e) { /* ignore */ }
   const detectPromise = tools.detectAll(settings.pythonPath).catch(() => null);
   startupMark('tools:detect-started');
+  mark('准备环境');
 
   splashSend({ percent: 28, label: '构建用户界面', detail: '加载编辑器内核与 MicroPython 语言服务…', step: 2 });
   rendererReady = false;
   const readyPromise = new Promise((resolve) => { rendererReadyResolve = resolve; });
   createMainWindow();
+  mcp.configure({ callRenderer, version: app.getVersion() });
   startupMark('mainWindow:created');
   await new Promise((resolve) => {
     let done = false;
@@ -206,6 +261,9 @@ async function runStartup() {
     setTimeout(finish, 12000);
   });
   startupMark('mainWindow:loaded');
+  mark('构建界面');
+  // 界面加载后启动 MCP 服务（127.0.0.1），失败不影响启动
+  await applyMcpFromSettings(settings);
 
   // Give toolchain detection a short grace period so the splash can show its result, but never
   // let a slow probe block the editor from becoming ready.
@@ -222,6 +280,7 @@ async function runStartup() {
   });
   await Promise.race([readyPromise, new Promise((r) => setTimeout(r, 9000))]);
   startupMark('renderer:ready');
+  mark('初始化编辑器');
   splashSend({ percent: 94, label: '即将就绪', detail: '整理工作台…', step: 4 });
   const wait = Math.max(0, MIN_SPLASH_MS - (Date.now() - t0));
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -237,6 +296,8 @@ async function runStartup() {
     splashWindow = null;
   }
   startupMark('startup:done');
+  mark('就绪');
+  perfInfo.startupMs = Date.now() - t0;
 }
 
 function cleanError(e) {
@@ -263,6 +324,8 @@ function registerIpc() {
     platform: process.platform,
     userData: app.getPath('userData'),
     isDev: !!DEV_URL,
+    mcpBridgePath: mcpBridgePath(),
+    pluginsDir: plugins.rootDir(),
   }));
   handle('app:get-settings', () => store.get());
   handle('app:set-settings', async (partial) => {
@@ -271,7 +334,23 @@ function registerIpc() {
     if (partial && 'pythonPath' in partial && partial.pythonPath !== before) {
       await tools.detectAll(next.pythonPath);
     }
+    if (partial && ('mcpEnabled' in partial || 'mcpPort' in partial)) {
+      await applyMcpFromSettings(next);
+    }
     return next;
+  });
+  handle('app:perf-info', () => ({
+    startupMs: perfInfo.startupMs,
+    phases: perfInfo.phases,
+    uptimeSec: Math.round(process.uptime()),
+    versions: { electron: process.versions.electron, node: process.versions.node, chrome: process.versions.chrome },
+    memory: process.memoryUsage(),
+  }));
+  handle('app:reload', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      setTimeout(() => { try { mainWindow.webContents.reload(); } catch (e) { /* ignore */ } }, 80);
+    }
+    return true;
   });
   handle('app:add-recent', (p) => store.addRecent(p));
   handle('app:remove-recent', (p) => store.removeRecent(p));
@@ -373,6 +452,77 @@ function registerIpc() {
     }
     return true;
   });
+
+  // ---- MCP server ----
+  handle('mcp:status', () => mcp.getStatus());
+  handle('mcp:update', async (opts) => {
+    const next = store.set({
+      ...(opts && 'enabled' in opts ? { mcpEnabled: !!opts.enabled } : {}),
+      ...(opts && 'port' in opts ? { mcpPort: Math.max(1024, Math.min(65535, Number(opts.port) || 3927)) } : {}),
+    });
+    await applyMcpFromSettings(next);
+    return mcp.getStatus();
+  });
+  handle('mcp:config', () => mcpConfigs());
+  handle('mcp:export-config', async (kind, targetPath) => {
+    const k = String(kind || 'http');
+    const cfg = mcpConfigs();
+    const explicit = typeof targetPath === 'string' && targetPath.trim() ? path.resolve(targetPath) : '';
+    if (k === 'bundle') {
+      let dir = explicit;
+      if (!dir) {
+        const res = await dialog.showOpenDialog(mainWindow, { title: '选择配置包导出文件夹', properties: ['openDirectory', 'createDirectory'] });
+        if (res.canceled || !res.filePaths.length) return null;
+        dir = res.filePaths[0];
+      }
+      fs.mkdirSync(dir, { recursive: true });
+      const files = [path.join(dir, 'mcp.json'), path.join(dir, 'mcp-stdio.json'), path.join(dir, 'MCP-使用教程.md')];
+      fs.writeFileSync(files[0], cfg.http, 'utf8');
+      fs.writeFileSync(files[1], cfg.stdio, 'utf8');
+      fs.writeFileSync(files[2], mcpDocs.tutorialMarkdown({
+        url: cfg.url, bridgePath: cfg.bridgePath, execPath: process.execPath, version: app.getVersion(),
+        port: mcp.getStatus().port || store.get().mcpPort,
+      }), 'utf8');
+      return { kind: k, dir, paths: files };
+    }
+    const isStdio = k === 'stdio';
+    let filePath = explicit;
+    if (!filePath) {
+      const res = await dialog.showSaveDialog(mainWindow, {
+        title: isStdio ? '导出 stdio 桥接配置' : '导出 Streamable HTTP 配置',
+        defaultPath: isStdio ? 'mcp-stdio.json' : 'mcp.json',
+        filters: [{ name: 'MCP 配置 (*.json)', extensions: ['json'] }],
+      });
+      if (res.canceled || !res.filePath) return null;
+      filePath = res.filePath;
+    }
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, isStdio ? cfg.stdio : cfg.http, 'utf8');
+    return { kind: k, path: filePath };
+  });
+  ipcMain.on('mcp:reply', (_event, msg) => {
+    const p = msg && mcpPending.get(msg.id);
+    if (!p) return;
+    clearTimeout(p.timer);
+    mcpPending.delete(msg.id);
+    if (msg.ok) p.resolve(msg.result);
+    else p.reject(new Error(msg.error || '未知错误'));
+  });
+
+  // ---- Plugins ----
+  handle('plugins:list', () => plugins.list());
+  handle('plugins:install-sample', () => plugins.installSample());
+  handle('plugins:install-folder', () => plugins.installFromDialog());
+  handle('plugins:install-path', (srcDir) => plugins.installPath(srcDir));
+  handle('plugins:install-file', () => plugins.installFileDialog());
+  handle('plugins:install-url', (url) => plugins.installUrl(url));
+  handle('plugins:uninstall', (id) => plugins.uninstall(id));
+  handle('plugins:open-dir', () => plugins.openDir());
+  handle('plugins:open-data-dir', () => plugins.openDataDir());
+  handle('plugins:storage-set', (id, data) => plugins.storageSet(id, data));
+  handle('plugins:repair', () => plugins.repair());
+  handle('plugins:http-get', (url) => plugins.httpGet(url));
+  handle('plugins:audit', (action, detail) => { plugins.audit(String(action || 'event'), detail); return true; });
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -409,6 +559,7 @@ if (!gotLock) {
     try { pyapi.stopAll(); } catch (e) { /* ignore */ }
     try { sim.stopSync(); } catch (e) { /* ignore */ }
     try { flash.cancel(); } catch (e) { /* ignore */ }
+    try { mcp.stop(); } catch (e) { /* ignore */ }
   });
 
   app.on('window-all-closed', () => {

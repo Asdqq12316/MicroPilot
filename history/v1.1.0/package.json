@@ -1,0 +1,102 @@
+{
+  "name": "micropilot-ide",
+  "productName": "MicroPilot",
+  "version": "1.1.0",
+  "description": "MicroPilot — 现代化 MicroPython 集成开发环境（内置运行时，零依赖开箱即用）",
+  "main": "electron/main.cjs",
+  "author": "MicroPilot",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "build": "vite build",
+    "icon": "node scripts/make-icon.mjs",
+    "start": "npm run build && electron .",
+    "app": "electron .",
+    "test:e2e": "node scripts/e2e.mjs",
+    "pack": "npm run build && npm run icon && electron-builder --win --x64 --dir && node scripts/build-portable.mjs",
+    "dist": "npm run build && npm run icon && electron-builder --win --x64 && node scripts/build-portable.mjs",
+    "portable": "node scripts/build-portable.mjs",
+    "release:github": "node scripts/publish-release.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "^5.1.1",
+    "@fontsource/jetbrains-mono": "^5.1.2",
+    "@monaco-editor/react": "^4.6.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "lucide-react": "^0.468.0",
+    "monaco-editor": "^0.52.2",
+    "playwright-core": "^1.49.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^6.0.7",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.micropilot.ide",
+    "productName": "MicroPilot",
+    "copyright": "Copyright © 2026 MicroPilot",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "!electron/python/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "runtime/python",
+        "to": "python",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
+        ]
+      },
+      {
+        "from": "electron/python",
+        "to": "python-scripts",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MicroPilot",
+      "uninstallDisplayName": "MicroPilot ${version}",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "artifactName": "MicroPilot-Setup-${version}.${ext}"
+    }
+  }
+}

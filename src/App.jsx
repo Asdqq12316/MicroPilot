@@ -4,13 +4,14 @@ import {
   Upload, HardDriveDownload, Package, Flame, Settings, Search, ListTree, LayoutGrid, Terminal, Keyboard, Info,
   Command, FileText, FolderSync, FileUp, Sun, Moon, Eye, WrapText, ZoomIn, ZoomOut, Bug, Wrench, AlertCircle,
   PanelLeft, PanelBottom, Pencil, Trash2, Copy, ExternalLink, FileCode2, Code2, Eraser, History, Monitor, Box,
-  ArrowDown, Sparkles, Files, Replace, Hash, Power, FolderTree, FileSearch, ChevronRight,
+  ArrowDown, Sparkles, Files, Replace, Hash, Power, FolderTree, FileSearch, ChevronRight, Puzzle,
 } from 'lucide-react';
 import { DeviceService, INITIAL_STATE } from './device/DeviceService';
 import { bytesToBase64 } from './device/transport';
 import { parseSymbols } from './lib/pythonSymbols';
 import { basename, dirname, joinLocal, formatBytes, nowTime } from './lib/format';
 import { toModelUri } from './lib/monacoUtil';
+import { loadPlugins } from './lib/plugins';
 import { FEATURE_COUNT } from './data/features';
 import TitleBar from './components/TitleBar';
 import ActivityBar from './components/ActivityBar';
@@ -74,11 +75,22 @@ export default function App() {
   const [tasks, setTasks] = useState({ upload: null, sync: null, backup: null });
   const [serialPicker, setSerialPicker] = useState(null);
   const [autoScroll, setAutoScroll] = useState(true);
+  const [plugins, setPlugins] = useState([]);
+  const [pluginStatusItems, setPluginStatusItems] = useState([]);
+  const [pluginMenuItems, setPluginMenuItems] = useState([]);
 
   // ---- refs (latest values for async callbacks / global listeners)
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
   const activeIdRef = useRef(activeTabId); activeIdRef.current = activeTabId;
   const settingsRef = useRef(settings); settingsRef.current = settings;
+  const infoRef = useRef(info); infoRef.current = info;
+  const pluginsRef = useRef(plugins); pluginsRef.current = plugins;
+  const pluginCmdsRef = useRef([]);
+  const pluginCleanupRef = useRef(null);
+  const pluginSettingsListenersRef = useRef(new Map());
+  const pluginStorageRef = useRef(new Map());
+  const pluginUiSeqRef = useRef(0);
+  const mcpHandlersRef = useRef({});
   const projectRef = useRef(project); projectRef.current = project;
   const logsRef = useRef(logs); logsRef.current = logs;
   const runningRef = useRef(null);
@@ -167,12 +179,15 @@ export default function App() {
     setSettings((s) => (s ? { ...s, ...partial } : s));
     try {
       const full = await window.api.app.setSettings(partial);
+      if (full) settingsRef.current = full;
       if (mountedRef.current) setSettings(full);
       if ('pythonPath' in partial) {
         try { const tc = await window.api.tools.get(); if (mountedRef.current) setToolchain(tc); } catch (e) { /* ignore */ }
       }
+      return full;
     } catch (e) {
       addToast('error', '保存设置失败：' + e.message);
+      return null;
     }
   }
 
@@ -197,6 +212,475 @@ export default function App() {
     } catch (e) {
       addToast('error', '检测工具链失败：' + e.message);
     }
+  }
+
+  // =========================================================================
+  // Plugins (2.1 plugin host: permissions, UI hooks, storage, settings)
+  // =========================================================================
+  function pluginInsertText(text, replace) {
+    const t = String(text == null ? '' : text);
+    const e = editorRef.current;
+    const tab = currentTab();
+    if (e && tab) {
+      try {
+        const model = e.getModel();
+        if (model) {
+          if (replace) e.executeEdits('plugin', [{ range: model.getFullModelRange(), text: t, forceMoveMarkers: true }]);
+          else { const sel = e.getSelection(); e.executeEdits('plugin', [{ range: sel, text: t, forceMoveMarkers: true }]); e.focus(); }
+          return true;
+        }
+      } catch (err) { /* fall through to new untitled file */ }
+    }
+    const n = ++untitledSeqRef.current;
+    const fname = `plugin-${n}.py`;
+    const id = `untitled:${n}`;
+    setTabs((prev) => [...prev, { id, kind: 'untitled', name: fname, content: t, savedContent: '', dirty: !!t, eol: 'LF', modelPath: `untitled:///${encodeURIComponent(fname)}-${n}` }]);
+    setActiveTabId(id);
+    return true;
+  }
+
+  function makePluginApi(plugin, ctx) {
+    const id = plugin.id;
+    const perms = new Set(plugin.permissions || []);
+    const has = (p) => perms.has(p);
+    const disposers = [];
+    const addDisp = (fn) => { if (typeof fn === 'function') { disposers.push(fn); ctx.addDisposer(fn); } return fn; };
+    const log = (level, t) => addLog(level, '[插件] ' + (t == null ? '' : t));
+
+    // storage snapshot (persisted to <userData>/plugin-data/<id>.json)
+    const store = { ...(plugin.storage || {}) };
+    pluginStorageRef.current.set(id, store);
+    let persistTimer = null;
+    const persist = () => {
+      if (persistTimer) clearTimeout(persistTimer);
+      persistTimer = setTimeout(() => { try { window.api.plugins.storageSet(id, { ...store }); } catch (e) { /* ignore */ } }, 120);
+    };
+
+    const api = {
+      version: '2.1',
+      pluginId: id,
+      plugin: { id, name: plugin.name, version: plugin.version, dir: plugin.dir, apiVersion: plugin.apiVersion },
+      commands: {
+        register: (cmdId, title, run) => {
+          const h = ctx.register(cmdId, title, run);
+          addDisp(() => { try { h && h.dispose && h.dispose(); } catch (e) { /* ignore */ } });
+          return h;
+        },
+      },
+      output: {
+        log: (t) => log('info', t),
+        info: (t) => log('info', t),
+        warn: (t) => log('warn', t),
+        error: (t) => log('error', t),
+      },
+      notify: {
+        info: (m) => addToast('info', String(m)),
+        success: (m) => addToast('success', String(m)),
+        warn: (m) => addToast('warn', String(m)),
+        error: (m) => addToast('error', String(m)),
+      },
+      registerCleanup: (fn) => addDisp(fn),
+    };
+
+    if (has('editor')) {
+      api.editor = {
+        getText: () => { const tab = currentTab(); return tab ? tab.content : ''; },
+        setText: (text) => pluginInsertText(text, true),
+        insertText: (text) => pluginInsertText(text, false),
+        replaceSelection: (text) => pluginInsertText(text, true),
+        getSelection: () => {
+          const e = editorRef.current;
+          try {
+            if (e) {
+              const model = e.getModel();
+              const sel = e.getSelection();
+              if (model && sel) return { text: model.getValueInRange(sel), startLine: sel.startLineNumber, startColumn: sel.startColumn, endLine: sel.endLineNumber, endColumn: sel.endColumn };
+            }
+          } catch (err) { /* ignore */ }
+          return { text: '', startLine: 1, startColumn: 1, endLine: 1, endColumn: 1 };
+        },
+        getFileName: () => { const tab = currentTab(); return tab ? tab.name : ''; },
+        getFilePath: () => { const tab = currentTab(); return tab && tab.path ? tab.path : ''; },
+        getLineCount: () => { const tab = currentTab(); return tab && tab.content ? String(tab.content).split(/\r?\n/).length : 0; },
+        openFile: async (p) => { try { await mcpOpenFile({ path: String(p || '') }); return true; } catch (e) { throw new Error(String((e && e.message) || e)); } },
+      };
+    }
+
+    if (has('ui')) {
+      const addStyle = (css) => {
+        const el = document.createElement('style');
+        el.dataset.plugin = id;
+        el.textContent = String(css == null ? '' : css);
+        document.head.appendChild(el);
+        const dispose = () => { try { el.remove(); } catch (e) { /* ignore */ } };
+        addDisp(dispose);
+        return { dispose };
+      };
+      api.ui = {
+        addStyle,
+        addStyleFile: (name) => {
+          const css = plugin.styles && plugin.styles[name];
+          if (css == null) { addToast('warn', `插件 ${plugin.name} 缺少样式文件 ${name}`); return { dispose: () => {} }; }
+          return addStyle(css);
+        },
+        addStatusBarItem: (opts = {}) => {
+          const o = opts || {};
+          const itemId = String(o.id || ('item-' + (++pluginUiSeqRef.current)));
+          const key = `plugin:${id}:${itemId}`;
+          const item = {
+            key, pluginId: id, id: itemId,
+            text: String(o.text == null ? (o.label || '插件') : o.text),
+            tooltip: String(o.tooltip || ''),
+            command: o.command ? String(o.command) : '',
+            onClick: typeof o.onClick === 'function' ? o.onClick : null,
+          };
+          setPluginStatusItems((prev) => [...prev.filter((x) => x.key !== key), item]);
+          const dispose = () => setPluginStatusItems((prev) => prev.filter((x) => x.key !== key));
+          addDisp(dispose);
+          return {
+            dispose,
+            update: (patch) => setPluginStatusItems((prev) => prev.map((x) => (x.key === key ? { ...x, ...(patch || {}) } : x))),
+          };
+        },
+        updateStatusBarItem: (itemId, patch) => setPluginStatusItems((prev) => prev.map((x) => (x.pluginId === id && x.id === String(itemId) ? { ...x, ...(patch || {}) } : x))),
+        addMenuItem: (opts = {}) => {
+          const o = opts || {};
+          const menu = String(o.menu || '工具');
+          const key = `plugin:${id}:${o.id || o.label || ('menu-' + (++pluginUiSeqRef.current))}`;
+          const item = {
+            key, pluginId: id, menu,
+            label: String(o.label || o.title || '插件命令'),
+            order: Number(o.order) || 100,
+            run: typeof o.run === 'function' ? o.run : () => {
+              const c = pluginCmdsRef.current.find((x) => x.pluginId === id && (x.cmdId === o.command || x.title === o.command));
+              if (c) c.run();
+            },
+          };
+          setPluginMenuItems((prev) => [...prev.filter((x) => x.key !== key), item]);
+          const dispose = () => setPluginMenuItems((prev) => prev.filter((x) => x.key !== key));
+          addDisp(dispose);
+          return { dispose };
+        },
+        setAccent: (color) => {
+          const root = document.documentElement;
+          const old = root.style.getPropertyValue('--accent');
+          root.style.setProperty('--accent', String(color));
+          addDisp(() => root.style.setProperty('--accent', old || ''));
+        },
+        setThemeVar: (name, value) => {
+          const n = String(name || '');
+          if (!/^--[a-z0-9-]+$/i.test(n)) return;
+          const root = document.documentElement;
+          const old = root.style.getPropertyValue(n);
+          root.style.setProperty(n, String(value));
+          addDisp(() => root.style.setProperty(n, old || ''));
+        },
+        dom: {
+          query: (sel) => document.querySelector(sel),
+          queryAll: (sel) => Array.from(document.querySelectorAll(sel)),
+          document,
+          window,
+        },
+      };
+    }
+
+    if (has('settings')) {
+      const listeners = pluginSettingsListenersRef.current;
+      if (!listeners.has(id)) listeners.set(id, new Set());
+      api.settings = {
+        get: (key, fallback) => { const cur = settingsRef.current || {}; return key in cur ? cur[key] : fallback; },
+        getAll: () => ({ ...(settingsRef.current || {}) }),
+        set: async (keyOrObj, value) => {
+          const partial = typeof keyOrObj === 'string' ? { [keyOrObj]: value } : (keyOrObj || {});
+          const full = await updateSettings(partial);
+          if (!full) throw new Error('保存设置失败');
+          return full;
+        },
+        onChange: (cb) => {
+          if (typeof cb !== 'function') return () => {};
+          const set = listeners.get(id);
+          set.add(cb);
+          const off = () => set.delete(cb);
+          addDisp(off);
+          return off;
+        },
+      };
+    }
+
+    if (has('storage')) {
+      api.storage = {
+        get: (key, fallback) => (Object.prototype.hasOwnProperty.call(store, key) ? store[key] : fallback),
+        set: (key, value) => { store[key] = value; persist(); return value; },
+        delete: (key) => { delete store[key]; persist(); },
+        keys: () => Object.keys(store),
+        clear: () => { for (const k of Object.keys(store)) delete store[k]; persist(); },
+        all: () => ({ ...store }),
+      };
+    }
+
+    if (has('files')) {
+      const resolveRel = (rel) => {
+        const proj = projectRef.current;
+        if (!proj) throw new Error('当前没有打开项目');
+        const p = String(rel || '').replace(/\\/g, '/');
+        if (!p || p.startsWith('/') || /^[a-zA-Z]:/.test(p) || p.split('/').includes('..')) throw new Error('只允许项目内相对路径');
+        return joinLocal(proj.path, p);
+      };
+      api.files = {
+        getProjectPath: () => (projectRef.current ? projectRef.current.path : ''),
+        listFiles: async (limit) => {
+          const proj = projectRef.current;
+          if (!proj) return [];
+          return await window.api.fs.listFiles(proj.path, limit || 200);
+        },
+        readFile: async (rel) => { const res = await window.api.fs.readFile(resolveRel(rel)); return res.content; },
+        writeFile: async (rel, content) => {
+          const abs = resolveRel(rel);
+          await window.api.fs.writeFile(abs, String(content == null ? '' : content));
+          setTreeToken((x) => x + 1);
+          return abs;
+        },
+        openFile: async (rel) => { const abs = resolveRel(rel); const tid = await openPath(abs); return !!tid; },
+      };
+    }
+
+    if (has('network')) {
+      api.net = {
+        getText: async (url) => { const r = await window.api.plugins.httpGet(String(url)); return r.text; },
+        request: async (url) => window.api.plugins.httpGet(String(url)),
+      };
+    }
+
+    return api;
+  }
+
+  async function reloadPlugins(disabledList) {
+    const cur = settingsRef.current || {};
+    const disabled = disabledList !== undefined ? disabledList : (cur.pluginsDisabled || []);
+    const safeMode = !!cur.pluginsSafeMode;
+    try { if (pluginCleanupRef.current) pluginCleanupRef.current(); } catch (e) { /* ignore */ }
+    pluginCleanupRef.current = null;
+    setPluginStatusItems([]);
+    setPluginMenuItems([]);
+    pluginSettingsListenersRef.current.clear();
+    try {
+      const res = await loadPlugins({ disabled, safeMode, makeApi: (f, ctx) => makePluginApi(f, ctx) });
+      pluginCmdsRef.current = res.commands || [];
+      pluginCleanupRef.current = res.cleanup || null;
+      if (mountedRef.current) setPlugins(res.plugins || []);
+      return res;
+    } catch (e) {
+      addToast('error', '加载插件失败：' + e.message);
+      return { plugins: [], commands: [] };
+    }
+  }
+
+  async function togglePlugin(id, enabled) {
+    const cur = (settingsRef.current && settingsRef.current.pluginsDisabled) || [];
+    const next = enabled ? cur.filter((x) => x !== id) : [...new Set([...cur, id])];
+    const patch = { pluginsDisabled: next };
+    if (enabled && settingsRef.current && settingsRef.current.pluginsSafeMode) patch.pluginsSafeMode = false;
+    await updateSettings(patch);
+    await reloadPlugins(next);
+    addToast('success', enabled ? '已启用插件，命令已加入命令面板' : '已禁用插件');
+  }
+  async function installSamplePlugin() {
+    try {
+      const p = await window.api.plugins.installSample();
+      await reloadPlugins();
+      addToast('success', `已安装示例插件「${p.name}」，按 Ctrl+Shift+P 搜索插件命令试用`);
+    } catch (e) { addToast('error', '安装示例插件失败：' + e.message); }
+  }
+  async function installPluginFromFolder() {
+    try {
+      const p = await window.api.plugins.installFolder();
+      if (!p) return;
+      await reloadPlugins();
+      addToast('success', `已安装插件「${p.name}」`);
+    } catch (e) { addToast('error', '安装插件失败：' + e.message); }
+  }
+  async function installPluginFromFile() {
+    try {
+      const p = await window.api.plugins.installFile();
+      if (!p) return;
+      await reloadPlugins();
+      addToast('success', `已从压缩包安装插件「${p.name}」`);
+    } catch (e) { addToast('error', '安装插件压缩包失败：' + e.message); }
+  }
+  async function installPluginFromUrl(url) {
+    try {
+      const p = await window.api.plugins.installUrl(url);
+      await reloadPlugins();
+      addToast('success', `已从链接安装插件「${p.name}」`);
+      return p;
+    } catch (e) {
+      addToast('error', '从链接安装插件失败：' + e.message);
+      throw e;
+    }
+  }
+  async function uninstallPlugin(id) {
+    try {
+      await window.api.plugins.uninstall(id);
+      const cur = ((settingsRef.current && settingsRef.current.pluginsDisabled) || []).filter((x) => x !== id);
+      await updateSettings({ pluginsDisabled: cur });
+      await reloadPlugins(cur);
+      addToast('success', '插件已卸载');
+    } catch (e) { addToast('error', '卸载插件失败：' + e.message); }
+  }
+  async function reloadPluginsManual() {
+    const res = await reloadPlugins();
+    addToast('success', `已重新加载 ${res.plugins.length} 个插件，共 ${res.commands.length} 条命令`);
+  }
+  async function repairPlugins() {
+    try {
+      const report = await window.api.plugins.repair();
+      const full = await window.api.app.getSettings();
+      settingsRef.current = full;
+      if (mountedRef.current) setSettings(full);
+      await reloadPlugins(full.pluginsDisabled || []);
+      addToast('success', `修复完成：已进入安全模式并禁用 ${report.disabled.length} 个插件，清理 ${report.clearedStorage} 份插件存储${report.quarantined.length ? `，隔离 ${report.quarantined.length} 个损坏插件` : ''}`);
+      return report;
+    } catch (e) { addToast('error', '修复插件失败：' + e.message); return null; }
+  }
+  async function exitSafeMode() {
+    await updateSettings({ pluginsSafeMode: false });
+    await reloadPlugins();
+    addToast('success', '已退出插件安全模式');
+  }
+  function onPluginStatusClick(item) {
+    if (!item) return;
+    if (item.onClick) { try { item.onClick(); } catch (e) { addToast('error', '插件命令执行失败：' + e.message); } return; }
+    if (item.command) {
+      const c = pluginCmdsRef.current.find((x) => x.pluginId === item.pluginId && (x.cmdId === item.command || x.title === item.command));
+      if (c) { try { c.run(); } catch (e) { addToast('error', '插件命令执行失败：' + e.message); } }
+    }
+  }
+
+  // =========================================================================
+  // MCP bridge handlers (invoked from main process via window.api.mcp.onInvoke)
+  // =========================================================================
+  function mcpStateSnapshot() {
+    const tab = currentTab();
+    const st = deviceRef.current.state;
+    return {
+      app: 'MicroPilot',
+      version: (infoRef.current && infoRef.current.version) || '',
+      project: projectRef.current ? { name: projectRef.current.name, path: projectRef.current.path } : null,
+      activeFile: tab ? { name: tab.name, path: tab.path || null, kind: tab.kind, dirty: !!tab.dirty, language: /\.py$|\.mpy$/i.test(tab.name) ? 'micropython' : 'text' } : null,
+      tabs: tabsRef.current.map((t) => ({ name: t.name, path: t.path || null, kind: t.kind, dirty: !!t.dirty })),
+      device: { connected: st.status === 'connected', status: st.status, label: st.label || '', transport: st.transportKind || null, files: (st.files || []).length },
+      running: runningRef.current ? { kind: runningRef.current.kind, name: runningRef.current.name } : null,
+      theme: resolvedTheme,
+      plugins: pluginsRef.current.map((p) => ({ id: p.id, name: p.name, enabled: !!p.enabled, error: p.error || '' })),
+      mcp: { enabled: !!(settingsRef.current && settingsRef.current.mcpEnabled), port: (settingsRef.current && settingsRef.current.mcpPort) || 3927 },
+    };
+  }
+
+  async function mcpRunCode(params = {}) {
+    const p = params || {};
+    let code = typeof p.code === 'string' ? p.code : null;
+    let name = p.filename || '';
+    if (code == null) {
+      const tab = currentTab();
+      if (!tab) throw new Error('当前没有打开的文件，请传入 code 参数');
+      code = tab.content;
+      if (!name) name = tab.name;
+    }
+    if (!name) name = 'mcp_script.py';
+    if (runningRef.current) throw new Error('已有任务正在运行，请先停止');
+    let autoConnected = false;
+    if (!isConnected()) {
+      if (p.auto_connect === false) throw new Error('设备未连接，请先调用 connect_device');
+      await deviceRef.current.connect({ kind: 'sim', autoReadFiles: false });
+      autoConnected = true;
+    }
+    setPanelVisible(true); setPanelTab('output');
+    const streamKey = 'mcp-' + Date.now();
+    addLog('cmd', `▶ [MCP] 在设备上运行 ${name}`);
+    const runObj = { kind: 'device', startedAt: Date.now(), name };
+    runningRef.current = runObj; setRunning(runObj);
+    let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+    const timeoutMs = Math.max(1000, Math.min(120000, Number(p.timeout_ms) || 20000));
+    let timer = null;
+    try {
+      const runPromise = deviceRef.current.runScript(code, {
+        filename: name,
+        softReset: p.soft_reset != null ? !!p.soft_reset : !!(settingsRef.current && settingsRef.current.softResetBeforeRun),
+        onStdout: (text) => { stdout += text; appendStream(streamKey, 'stdout', text); },
+      });
+      const timeoutPromise = new Promise((resolve) => {
+        timer = setTimeout(async () => {
+          timedOut = true;
+          try { await deviceRef.current.interrupt(); } catch (e) { /* ignore */ }
+          try { await runPromise; } catch (e) { /* ignore */ }
+          resolve({ stderr: '' });
+        }, timeoutMs);
+      });
+      const res = await Promise.race([runPromise, timeoutPromise]);
+      if (timer) clearTimeout(timer);
+      stderr = (res && res.stderr) || '';
+      if (timedOut) stderr = (stderr ? stderr + '\n' : '') + '[运行超时，已发送中断]';
+      if (stderr) appendStream(streamKey, 'stderr', stderr);
+      const interrupted = /KeyboardInterrupt|UserInterrupt/.test(stderr);
+      addLog(timedOut || interrupted ? 'warn' : 'success', timedOut ? `⏹ ${name} 运行超时，已中断` : interrupted ? `⏹ ${name} 已被中断` : `✔ ${name} 执行结束（MCP）`);
+      return { ok: !timedOut && !interrupted && !stderr.trim(), stdout, stderr, timed_out: timedOut, interrupted, auto_connected: autoConnected };
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      addLog('error', `✖ [MCP] 运行失败：${e.message}`);
+      throw e;
+    } finally {
+      runningRef.current = null;
+      setRunning(null);
+    }
+  }
+
+  async function mcpConnectDevice(params = {}) {
+    const st0 = deviceRef.current.state;
+    if (isConnected()) return { connected: true, already: true, label: st0.label || '', transport: st0.transportKind || null };
+    const kind = params.kind === 'serial' ? 'serial' : 'sim';
+    await deviceRef.current.connect({
+      kind,
+      baudRate: Number(params.baudRate) || (settingsRef.current && settingsRef.current.baudRate) || 115200,
+      autoReadFiles: !!(settingsRef.current && settingsRef.current.autoReadDeviceFiles),
+    });
+    const st = deviceRef.current.state;
+    return { connected: true, already: false, label: st.label || '', transport: st.transportKind || null, files: (st.files || []).length };
+  }
+
+  async function mcpListDeviceFiles() {
+    if (!isConnected()) throw new Error('设备未连接，请先调用 connect_device');
+    if (!((deviceRef.current.state.files || []).length)) { try { await deviceRef.current.refreshFiles(); } catch (e) { /* ignore */ } }
+    const files = deviceRef.current.state.files || [];
+    return { count: files.length, files: files.map((f) => ({ path: f.path, name: f.name, size: f.size == null ? null : f.size, is_dir: !!f.isDir })) };
+  }
+
+  async function mcpWriteDeviceFile(params = {}) {
+    if (!isConnected()) throw new Error('设备未连接，请先调用 connect_device');
+    const p = String(params.path || '').replace(/\\/g, '/');
+    if (!p) throw new Error('缺少 path 参数');
+    const content = String(params.content == null ? '' : params.content);
+    await deviceRef.current.uploadFile(p, content, { chunkSize: (settingsRef.current && settingsRef.current.uploadChunkSize) || 4096 });
+    return { ok: true, path: p.startsWith('/') ? p : '/' + p, chars: content.length };
+  }
+
+  async function mcpOpenFile(params = {}) {
+    const p = String(params.path || '').trim();
+    if (!p) throw new Error('缺少 path 参数');
+    const proj = projectRef.current;
+    const isAbs = /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith('/') || p.startsWith('\\\\');
+    let abs = p;
+    if (!isAbs) {
+      if (!proj) throw new Error('当前没有打开的项目，请使用绝对路径');
+      abs = joinLocal(proj.path, p);
+    }
+    const st = await window.api.fs.stat(abs);
+    if (!st.exists || st.isDir) throw new Error('文件不存在：' + abs);
+    const id = await openPath(abs);
+    if (!id) throw new Error('无法打开文件：' + abs);
+    const tab = tabsRef.current.find((t) => t.id === id);
+    return { ok: true, path: abs, name: tab ? tab.name : basename(abs) };
   }
 
   // =========================================================================
@@ -1146,6 +1630,8 @@ export default function App() {
     add('工具', '功能清单', () => setModal({ type: 'help', tab: 'features' }), { icon: Sparkles });
     add('工具', '快捷键速查', () => setModal({ type: 'help', tab: 'shortcuts' }), { icon: Keyboard });
     add('工具', '开发者工具', () => window.api.window.toggleDevTools(), { icon: Bug });
+    // 插件命令（来自用户数据目录 plugins/ 下已启用的插件）
+    for (const pc of pluginCmdsRef.current) add('插件', pc.title, pc.run, { icon: Puzzle });
     return cmds;
   }
   function openCommandPalette() { setPalette({ mode: 'commands', items: buildCommands() }); }
@@ -1228,6 +1714,93 @@ export default function App() {
     syncProject, backupDevice, resetSim, clearLogs, refreshDeviceFiles,
   };
 
+  // MCP tool handlers (kept fresh every render so they can read the latest state)
+  mcpHandlersRef.current = {
+    get_state: async () => mcpStateSnapshot(),
+    get_editor_text: async () => {
+      const tab = currentTab();
+      if (!tab) throw new Error('当前没有打开的文件');
+      return { name: tab.name, path: tab.path || null, kind: tab.kind, text: tab.content };
+    },
+    set_editor_text: async (params = {}) => {
+      const text = String(params.text == null ? '' : params.text);
+      const e = editorRef.current;
+      const tab = currentTab();
+      if (e && tab) {
+        const model = e.getModel();
+        if (model) {
+          e.executeEdits('mcp', [{ range: model.getFullModelRange(), text, forceMoveMarkers: true }]);
+          const cur = currentTab();
+          return { ok: true, name: cur ? cur.name : tab.name, chars: text.length };
+        }
+      }
+      const n = ++untitledSeqRef.current;
+      const fname = params.filename || `mcp-${n}.py`;
+      const id = `untitled:${n}`;
+      setTabs((prev) => [...prev, { id, kind: 'untitled', name: fname, content: text, savedContent: '', dirty: !!text, eol: 'LF', modelPath: `untitled:///${encodeURIComponent(fname)}-${n}` }]);
+      setActiveTabId(id);
+      return { ok: true, name: fname, chars: text.length, created: true };
+    },
+    insert_editor_text: async (params = {}) => {
+      const text = String(params.text == null ? '' : params.text);
+      const e = editorRef.current;
+      const tab = currentTab();
+      if (e && tab) {
+        const sel = e.getSelection();
+        e.executeEdits('mcp', [{ range: sel, text, forceMoveMarkers: true }]);
+        return { ok: true, name: tab.name, chars: text.length };
+      }
+      const n = ++untitledSeqRef.current;
+      const fname = `mcp-${n}.py`;
+      const id = `untitled:${n}`;
+      setTabs((prev) => [...prev, { id, kind: 'untitled', name: fname, content: text, savedContent: '', dirty: !!text, eol: 'LF', modelPath: `untitled:///${encodeURIComponent(fname)}-${n}` }]);
+      setActiveTabId(id);
+      return { ok: true, name: fname, chars: text.length, created: true };
+    },
+    open_file: mcpOpenFile,
+    run_code: mcpRunCode,
+    stop_run: async () => {
+      const r = runningRef.current;
+      if (!r) return { stopped: false, message: '当前没有正在运行的程序' };
+      if (r.kind === 'pc') { try { await window.api.py.stop(r.runId); } catch (e) { /* ignore */ } }
+      else { try { await deviceRef.current.interrupt(); } catch (e) { /* ignore */ } }
+      return { stopped: true, kind: r.kind, name: r.name };
+    },
+    connect_device: mcpConnectDevice,
+    disconnect_device: async () => {
+      if (!isConnected()) return { connected: false, already: true };
+      await deviceRef.current.disconnect();
+      return { connected: false };
+    },
+    list_device_files: mcpListDeviceFiles,
+    read_device_file: async (params = {}) => {
+      if (!isConnected()) throw new Error('设备未连接，请先调用 connect_device');
+      const p = String(params.path || '').replace(/\\/g, '/');
+      if (!p) throw new Error('缺少 path 参数');
+      const content = await deviceRef.current.readTextFile(p.startsWith('/') ? p : '/' + p);
+      return { path: p.startsWith('/') ? p : '/' + p, content };
+    },
+    write_device_file: mcpWriteDeviceFile,
+    get_output: async (params = {}) => {
+      const n = Math.max(1, Math.min(500, Number(params.lines) || 80));
+      const items = logsRef.current.slice(-n).map((e) => `[${e.time}] [${e.level}] ${e.text}`);
+      return { count: items.length, text: items.join('\n') };
+    },
+    file_written: async (params = {}) => {
+      const target = normPath(params.path);
+      const tab = tabsRef.current.find((t) => t.path && normPath(t.path) === target);
+      if (tab) {
+        try {
+          const res = await window.api.fs.readFile(tab.path);
+          const latest = tabsRef.current.find((t) => t.id === tab.id);
+          if (latest && !latest.dirty) patchTab(latest.id, { content: res.content, savedContent: res.content, dirty: false, mtime: res.mtime, eol: res.eol });
+        } catch (e) { /* ignore */ }
+      }
+      if (projectRef.current) setTreeToken((x) => x + 1);
+      return { ok: true };
+    },
+  };
+
   // startup
   useEffect(() => {
     let cancelled = false;
@@ -1241,9 +1814,11 @@ export default function App() {
         ]);
         if (cancelled) return;
         setSettings(s);
+        settingsRef.current = s;
         setInfo(inf);
         setToolchain(tc);
         setTemplates(tpls || []);
+        try { await reloadPlugins(s.pluginsDisabled || []); } catch (e) { /* ignore plugin errors */ }
         if (s.restoreSession) {
           try { await restoreSession(s); } catch (e) { /* ignore restore errors */ }
         }
@@ -1344,6 +1919,13 @@ export default function App() {
       window.api.py.onExit((d) => actionsRef.current.handlePyExit(d)),
       window.api.serial.onPortsRequest((ports) => { if (mountedRef.current) setSerialPicker({ ports: ports || [] }); }),
       window.api.app.onRequestClose(() => actionsRef.current.handleCloseRequest()),
+      window.api.mcp.onInvoke(({ id, method, params }) => {
+        const handler = mcpHandlersRef.current && mcpHandlersRef.current[method];
+        Promise.resolve()
+          .then(() => (handler ? handler(params || {}) : Promise.reject(new Error('未知的 MCP 方法：' + method))))
+          .then((result) => window.api.mcp.reply(id, { ok: true, result: result === undefined ? null : result }))
+          .catch((e) => window.api.mcp.reply(id, { ok: false, error: String((e && e.message) || e) }));
+      }),
     ];
     return () => unsubs.forEach((u) => { try { u && u(); } catch (e) { /* ignore */ } });
   }, []);
@@ -1382,6 +1964,22 @@ export default function App() {
     root.style.setProperty('--accent-2', a[2]);
     if (settings) { try { window.api.window.setZoom(settings.uiScale || 1); } catch (e) { /* ignore */ } }
   }, [resolvedTheme, settings && settings.accent, settings && settings.uiScale]);
+
+  // reduced motion / performance mode
+  useEffect(() => {
+    if (!settings) return;
+    document.documentElement.dataset.reducedMotion = (settings.animations === false || settings.perfMode) ? '1' : '0';
+  }, [settings && settings.animations, settings && settings.perfMode]);
+
+  // notify plugins about settings changes (micropilot.settings.onChange)
+  useEffect(() => {
+    if (!settings) return;
+    for (const set of pluginSettingsListenersRef.current.values()) {
+      for (const cb of [...set]) {
+        try { cb({ ...settings }); } catch (e) { /* ignore plugin listener errors */ }
+      }
+    }
+  }, [settings]);
 
   // persist layout
   useEffect(() => {
@@ -1436,9 +2034,11 @@ export default function App() {
     if (!activeTab || !settings || !settings.lint) return undefined;
     if (!/\.py$|\.mpy$/i.test(activeTab.name)) return undefined;
     const snapshot = activeTab;
-    const t = setTimeout(() => { runCheck(snapshot); }, 520);
+    const base = Math.max(150, Number(settings.lintDebounce) || 520);
+    const delay = settings.perfMode ? Math.max(base, 1000) : base;
+    const t = setTimeout(() => { runCheck(snapshot); }, delay);
     return () => clearTimeout(t);
-  }, [activeTab && activeTab.id, activeTab && activeTab.content, settings && settings.lint]);
+  }, [activeTab && activeTab.id, activeTab && activeTab.content, settings && settings.lint, settings && settings.lintDebounce, settings && settings.perfMode]);
 
   // auto save
   useEffect(() => {
@@ -1462,6 +2062,9 @@ export default function App() {
 
   // external modification watcher
   useEffect(() => {
+    const base = settings ? Number(settings.watcherInterval) : 2600;
+    const iv = (Number.isFinite(base) ? base : 2600) * (settings && settings.perfMode ? 2 : 1);
+    if (!settings || iv < 500) return undefined;
     const timer = setInterval(async () => {
       if (document.hidden || !settingsRef.current) return;
       const list = tabsRef.current.filter((t) => t.kind === 'file' && t.path && t.mtime);
@@ -1497,9 +2100,9 @@ export default function App() {
           }
         }
       }
-    }, 2600);
+    }, iv);
     return () => clearInterval(timer);
-  }, []);
+  }, [settings && settings.watcherInterval, settings && settings.perfMode]);
 
   // =========================================================================
   // Resizers
@@ -1540,7 +2143,7 @@ export default function App() {
     const s = settingsRef.current || {};
     const hasTab = !!activeTab;
     const mi = (label, icon, shortcut, onClick, extra = {}) => ({ label, icon, shortcut, onClick, ...extra });
-    return [
+    const menus = [
       { label: '文件', items: [
         mi('新建文件', FilePlus2, 'Ctrl+N', () => newUntitled()),
         mi('新建项目…', FolderPlus, '', () => setModal({ type: 'newProject' })),
@@ -1618,6 +2221,10 @@ export default function App() {
       { label: '工具', items: [
         mi('设置…', Settings, 'Ctrl+,', openSettings),
         mi('重新检测工具链', Wrench, '', () => detectTools()),
+        ...(pluginCmdsRef.current.length ? [
+          { sep: true },
+          ...pluginCmdsRef.current.map((pc) => mi(pc.title, Puzzle, '', pc.run)),
+        ] : []),
         { sep: true },
         mi('功能清单', Sparkles, '', () => setModal({ type: 'help', tab: 'features' })),
         mi('快捷键速查', Keyboard, '', () => setModal({ type: 'help', tab: 'shortcuts' })),
@@ -1631,6 +2238,13 @@ export default function App() {
         mi('关于 MicroPilot', Info, '', () => setModal({ type: 'help', tab: 'about' })),
       ] },
     ];
+    // 插件菜单项（micropilot.ui.addMenuItem）
+    const pluginMenus = [...pluginMenuItems].sort((a, b) => (a.order || 100) - (b.order || 100));
+    for (const pm of pluginMenus) {
+      const target = menus.find((m) => m.label === pm.menu) || menus.find((m) => m.label === '工具');
+      if (target) target.items.push(mi(pm.label, Puzzle, '', pm.run));
+    }
+    return menus;
   }
 
   // =========================================================================
@@ -1727,7 +2341,31 @@ export default function App() {
   if (modal) {
     const closeModal = () => setModal(null);
     if (modal.type === 'settings') {
-      modalNode = <SettingsModal settings={settings} toolchain={toolchain} info={info} onChange={updateSettings} onDetect={detectTools} onClose={closeModal} />;
+      modalNode = (
+        <SettingsModal
+          settings={settings}
+          toolchain={toolchain}
+          info={info}
+          onChange={updateSettings}
+          onDetect={detectTools}
+          onClose={closeModal}
+          plugins={plugins}
+          onTogglePlugin={togglePlugin}
+          onReloadPlugins={reloadPluginsManual}
+          onInstallSamplePlugin={installSamplePlugin}
+          onInstallPluginFolder={installPluginFromFolder}
+          onUninstallPlugin={uninstallPlugin}
+          onOpenPluginsDir={() => window.api.plugins.openDir()}
+          onOpenPluginDataDir={() => window.api.plugins.openDataDir()}
+          onInstallPluginFile={installPluginFromFile}
+          onInstallPluginUrl={installPluginFromUrl}
+          onRepairPlugins={repairPlugins}
+          onExitSafeMode={exitSafeMode}
+          onClearLogs={clearLogs}
+          onReloadWindow={() => window.api.app.reload()}
+          onToast={addToast}
+        />
+      );
     } else if (modal.type === 'newProject') {
       modalNode = (
         <NewProjectModal
@@ -1863,6 +2501,8 @@ export default function App() {
         onZoomReset={zoomReset}
         onStop={stopRun}
         toolchain={toolchain}
+        pluginItems={pluginStatusItems}
+        onPluginItemClick={onPluginStatusClick}
       />
 
       {palette && (

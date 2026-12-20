@@ -14,7 +14,8 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 - **自带设备模拟器**：没有开发板也能完整体验连接、REPL、运行、上传、同步、备份等全部流程；模拟器文件系统持久化保存。
 - **现代编辑器体验**：Monaco 智能补全（20+ MicroPython 模块，带中文说明）、函数签名提示、悬停文档、大纲、符号跳转、全局搜索、命令面板、暗 / 亮双主题。
 - **真正的工程化能力**：项目同步、设备备份、固件烧录向导、mip 包管理器、问题面板、自动保存、会话恢复、可拖拽面板与界面缩放。
-- **58 项实用功能**，全部真实可用，核心路径由 20 步端到端自动化测试覆盖。
+- **64 项实用功能**，全部真实可用；核心路径由 20 步端到端测试与 19 步新功能测试覆盖。
+- **2.1.0 Beta 新增**：本地 MCP 连接接口（含配置导出与内置教程）、性能优化设置、类 VS Code 的插件系统（权限、界面定制、安全扫描与修复工具）。
 
 ![欢迎页](screenshots/01-welcome.png)
 
@@ -46,25 +47,47 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 
 | 产物 | 说明 |
 | --- | --- |
-| `MicroPilot-Setup-1.1.0.exe` | **Windows 安装包**（NSIS，约 133 MB）。双击安装，可自选安装目录，自动创建桌面与开始菜单快捷方式，可在「Windows 设置 → 应用」或安装目录下的 `Uninstall MicroPilot.exe` 卸载。安装后双击图标约 1 秒内出现启动闪屏。 |
-| `MicroPilot-Portable-1.1.0.exe` | **便携单文件版**（约 171 MB）。双击直接运行，无需安装。首次启动时启动器窗口会在 1 秒内出现并把运行文件解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`（本机约 25 秒，视磁盘与杀毒软件而定），**之后每次启动直接复用缓存，约 1 秒内出现启动闪屏**。 |
+| `MicroPilot-Setup-2.1.0-beta.exe` | **Windows 安装包**（NSIS，约 133 MB）。双击安装，可自选安装目录，自动创建桌面与开始菜单快捷方式，可在「Windows 设置 → 应用」或安装目录下的 `Uninstall MicroPilot.exe` 卸载。安装后双击图标约 1 秒内出现启动闪屏。 |
+| `MicroPilot-Portable-2.1.0-beta.exe` | **便携单文件版**（约 171 MB）。双击直接运行，无需安装。首次启动时启动器窗口会在 1 秒内出现并把运行文件解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`（本机约 25 秒，视磁盘与杀毒软件而定），**之后每次启动直接复用缓存，约 1 秒内出现启动闪屏**。 |
+| `MicroPilot-CacheCleaner.exe` | **便携版缓存清理工具**（约 70 KB，同时收录在仓库 [`tools/`](tools/)）。一键清除 `%LOCALAPPDATA%\MicroPilotPortable` 缓存，也可使用 `tools/clear-portable-cache.cmd`。 |
 
-> 两个产物均自带 Electron 运行时、便携 Python 3.13.14、esptool 4.8.1 以及模拟器与语法检查脚本，**无需任何前置环境**。
+> 两个主产物均自带 Electron 运行时、便携 Python 3.13.14、esptool 4.8.1 以及模拟器、语法检查脚本与 MCP stdio 桥接脚本，**无需任何前置环境**。
 >
 > 安装包未做商业代码签名，首次运行时 Windows SmartScreen 可能提示「已保护你的电脑」，点击「更多信息 → 仍要运行」即可。
 >
-> 早期版本（`v1.0.0`、`v2.0.0-beta`）的源码已归档到 [`history/`](history/README.md)，对应安装包可在 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) 中下载。
+> 2.1.0 Beta 为**预发布版本**（prerelease），包含仍在演进的插件系统；稳定版可继续使用 [v1.1.0](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.1.0)。
+>
+> 早期版本（`v1.0.0`、`v1.1.0`、`v2.0.0-beta`）的源码已归档到 [`history/`](history/README.md)，对应安装包可在 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) 中下载。
 
 **系统要求**：Windows 10 / 11（x64）。macOS 与 Linux 需从源码运行（见下文）。
 
-## 1.1.0 更新内容
+## 2.1.0 Beta 更新内容
 
-- **启动速度优化（重点）**：Electron 就绪后**立即创建并显示启动闪屏**，不再等待协议注册、IPC 注册或闪屏页面加载完成；工具链检测（Python / esptool 探测）改为后台并行执行，与工作区准备、界面构建重叠，不再阻塞主窗口创建；闪屏最短展示时间由 2.3 秒缩短到 1.5 秒；主窗口构建与工具链探测并发去重，避免重复启动 Python 进程。
-  - 实测（本机）：免安装目录版双击后约 **0.4~0.5 秒**出现启动窗口、约 3.8 秒进入主界面（此前需等待约 3.5 秒才出现闪屏）；便携版二次启动约 **1 秒内**出现启动闪屏。
-  - 新增启动诊断：设置环境变量 `MICROPILOT_STARTUP_LOG=<文件路径>` 后，主进程会把各阶段耗时（毫秒时间戳）写入该文件，便于定位慢启动环节。
-- **便携版启动器重写**：不再使用 electron-builder 默认的 portable 目标（每次启动都重新解压整个应用到临时目录，本机需 50 秒以上且没有任何窗口反馈），改为自定义 NSIS 缓存启动器（`build/portable.nsi` + `scripts/build-portable.mjs`）：首次启动立即显示解压进度窗口并缓存到本地，后续启动只比对版本号后直接拉起 `MicroPilot.exe`；版本升级时自动清理旧缓存重新解压。
-- **历史版本归档**：新增 [`history/`](history/README.md) 目录，保存 `v1.0.0` 与 `v2.0.0-beta` 的全部源码文件及校验信息；**`2.0.0-beta` 已停止开发**，后续以 1.x 稳定线为主。
-- 其余功能与 1.0.0 保持一致（58 项实用功能），版本号升级为 `1.1.0`。
+> ⚠️ **插件系统破坏性更新预告**：插件系统目前处于 beta 阶段，后续版本将对插件清单、权限模型、宿主 API、包格式与沙箱实现进行**大规模破坏性更新**，旧插件可能需要改造或重新安装。详见 [`docs/PLUGIN_RULES.md`](docs/PLUGIN_RULES.md) 与 [`docs/PLUGINS.md`](docs/PLUGINS.md)。
+
+- **MCP 连接接口**：内置本地 MCP（Model Context Protocol）服务，监听 `127.0.0.1:3927`（被占用时自动顺延），JSON-RPC 2.0 over Streamable HTTP（`POST /mcp`、`GET /health`），并提供 stdio 桥接脚本 `scripts/mcp-bridge.mjs`。共 16 个工具：`get_state`、`get_editor_text`、`set_editor_text`、`insert_editor_text`、`open_file`、`run_code`、`stop_run`、`connect_device`、`disconnect_device`、`list_device_files`、`read_device_file`、`write_device_file`、`list_project_files`、`read_project_file`、`write_project_file`、`get_output`。
+  - 设置页「MCP 服务」支持启停、修改端口、查看运行状态与请求统计、一键复制 HTTP / stdio 配置。
+  - **配置导出**：可导出 `mcp.json`（HTTP）、`mcp-stdio.json`（stdio 桥接，使用 MicroPilot 自带 Node 运行时，无需另装 Node.js），或一键导出配置包（两个配置 + `MCP-使用教程.md`）。
+  - **内置使用教程**：设置页提供分步教程与 Cursor / Claude Desktop / VS Code / Claude Code 配置示例；完整文档见 [`docs/MCP.md`](docs/MCP.md)。
+- **性能优化设置**：设置页新增「性能」分组——性能模式（关闭缩略图、粘性滚动、平滑滚动与动画等）、界面动画开关、语法检查延迟（200 / 520 / 1000 ms）、外部修改检测间隔、状态栏性能指标（JS 堆内存与运行时长）；可查看上次启动各阶段耗时，并支持清空输出缓存与重载界面释放内存。
+- **类 VS Code 的插件系统**：
+  - 插件目录 `<用户数据>/plugins/<id>/`（`plugin.json` + 入口脚本，默认 `index.js`）；支持安装示例插件、从文件夹安装、从 `.zip` 压缩包安装、从 GitHub 仓库 / `.zip` / `plugin.json` 链接安装、启用 / 禁用、卸载、重新加载。
+  - **权限模型**：`commands`、`editor`、`ui`、`settings`、`storage`、`files`、`network`、`notifications`、`output`；插件按清单权限访问宿主 API，未授权 API 为 `undefined`。
+  - **界面与设置定制**：经 `ui` 权限可注入 CSS、添加状态栏项、向菜单追加菜单项、覆盖主题变量与 DOM 访问；经 `settings` 权限可读写全部设置并监听变化；经 `editor` / `files` 权限可读写编辑器与项目文件；经 `storage` 权限拥有独立持久化存储。
+  - **安全与修复工具**：主进程静态扫描拦截高风险代码（`require`、`child_process`、`eval`、`WebSocket` 等），沙箱屏蔽 `window` / `document` / `require` / `process` / `fetch` 等全局；管理页显示权限徽章、扫描等级与发现项；「修复工具」一键进入安全模式、禁用全部插件、清空插件存储并隔离损坏插件；支持安全模式退出与 `plugin-audit.log` 审计日志。
+  - 插件规则与开发文档：[`docs/PLUGIN_RULES.md`](docs/PLUGIN_RULES.md)、[`docs/PLUGINS.md`](docs/PLUGINS.md)。
+- **便携版缓存清理工具**：新增 `tools/MicroPilot-CacheCleaner.exe`（NSIS 编译的单文件工具，支持 `/S` 静默模式）与 `tools/clear-portable-cache.cmd`，一键清理 `%LOCALAPPDATA%\MicroPilotPortable` 缓存；同时随 Release 附件发布。
+- **历史归档**：`v1.1.0` 源码已移入 [`history/v1.1.0/`](history/v1.1.0/)；`history/` 现收录 `v1.0.0`、`v1.1.0`、`v2.0.0-beta` 三个版本。
+- 版本号升级为 `2.1.0-beta`（从 1.1.0 稳定线继续开发），保留 1.1.0 的启动优化与便携版缓存启动器，功能清单扩展至 **64 项**。
+
+<details>
+<summary>1.1.0 更新内容（已归档）</summary>
+
+- 启动速度优化：Electron 就绪后立即显示启动闪屏、工具链检测后台并行、闪屏最短展示 1.5 秒；免安装版约 0.4 秒出现启动窗口。
+- 便携版启动器重写为自定义 NSIS 缓存启动器（首次解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`，后续启动约 0.5 秒）。
+- 新增 `history/` 历史版本归档目录。
+
+</details>
 
 ## 功能特性
 
@@ -144,17 +167,23 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 </details>
 
 <details open>
-<summary><b>工具链与运行（9）</b></summary>
+<summary><b>工具链与运行（15）</b></summary>
 
 50. 电脑端运行脚本（`Shift+F5`，使用内置 CPython 流式输出，可停止）
 51. 输出面板（时间戳与级别、自动滚动、清空、一键复制）
 52. 固件烧录向导（集成内置 esptool：固件、串口、芯片、波特率、整片擦除、进度与日志、可取消）
 53. mip 包管理器（常用包一键选择或自定义包名，安装日志与进度）
 54. 工具链自动检测（内置便携 Python 3.13 运行时与 esptool 4.8.1，无需安装任何环境；启动时自动检测并支持自定义 Python 路径）
-55. 设置中心（外观、编辑器、运行环境、设备）
+55. 设置中心（外观、编辑器、运行环境、设备、性能、MCP 服务、插件七组设置）
 56. 完整快捷键体系
 57. 重置模拟器（清空模拟器文件系统）
 58. 退出保护与单实例
+59. MCP 连接接口（本地 Streamable HTTP + stdio 桥接，16 个工具）
+60. MCP 配置导出与内置教程（mcp.json / mcp-stdio.json / 配置包，Cursor、Claude Desktop、VS Code 示例）
+61. 性能优化设置（性能模式、动画、语法检查延迟、外部修改检测间隔、状态栏指标、启动耗时）
+62. 插件系统（权限模型、界面元素与设置定制、文件夹 / zip / 链接安装）
+63. 插件权限与修复工具（静态安全扫描、沙箱、安全模式、一键修复与隔离）
+64. 便携版缓存清理工具（`MicroPilot-CacheCleaner.exe` 与脚本）
 
 </details>
 
@@ -198,6 +227,9 @@ npm run dev
 
 # 5. 端到端自动化测试（Playwright 驱动真实 Electron 窗口）
 npm run test:e2e
+
+# 6. 新功能测试（MCP / 性能 / 插件，19 步）
+npm run test:features
 ```
 
 启动时会显示带真实进度的启动闪屏（加载配置 → 准备环境 → 构建界面 → 初始化编辑器 → 就绪）；如需查看各阶段耗时，可设置 `MICROPILOT_STARTUP_LOG=<文件路径>`。
@@ -218,17 +250,20 @@ npm run dist
 
 # 仅重新编译便携版（使用 release/win-unpacked，可指定 --app-dir 与 --out）
 npm run portable
+
+# 编译便携版缓存清理工具（输出 tools/MicroPilot-CacheCleaner.exe）
+npm run cleaner
 ```
 
-- 打包配置位于 `package.json` 的 `build` 字段（electron-builder 26）：`dist/` 与 `electron/` 打入 `app.asar`，`runtime/python/` 复制到 `resources/python/`，`electron/python/` 复制到 `resources/python-scripts/`；图标与安装器资源来自 `build/`。
+- 打包配置位于 `package.json` 的 `build` 字段（electron-builder 26）：`dist/` 与 `electron/` 打入 `app.asar`，`runtime/python/` 复制到 `resources/python/`，`electron/python/` 复制到 `resources/python-scripts/`，`scripts/mcp-bridge.mjs` 复制到 `resources/mcp-bridge.mjs`；图标与安装器资源来自 `build/`。
 - 安装包由 electron-builder 的 `nsis` 目标生成；便携版 exe 由 `scripts/build-portable.mjs` 调用 NSIS（使用 electron-builder 缓存中的 makensis）编译 `build/portable.nsi` 生成，采用本地缓存启动，详见上文 1.1.0 更新内容。
 - 网络受限时可使用镜像环境变量：
   - `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`
   - `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`
   - `CSC_IDENTITY_AUTO_DISCOVERY=false`（跳过代码签名探测）
 - 更新内置运行时：下载 Windows embeddable 版 Python 解压到 `runtime/python/`，在 `python313._pth` 中追加 `Lib\site-packages` 与 `import site`，再执行 `pip install --target runtime/python/Lib/site-packages esptool==4.8.1` 安装 esptool。
-- 安装包支持静默安装与自定义目录：`MicroPilot-Setup-1.1.0.exe /S /D=<安装目录>`；卸载：`"<安装目录>\Uninstall MicroPilot.exe" /S`。
-- 发布到 GitHub Releases：`GH_TOKEN=<token> npm run release:github -- --repo Asdqq12316/MicroPilot --tag v1.1.0 --name "MicroPilot 1.1.0" --body-file docs/release-notes-1.1.0.md --prerelease false --assets release/MicroPilot-Setup-1.1.0.exe,release/MicroPilot-Portable-1.1.0.exe`（脚本支持 `--dry-run` 仅校验 Token、仓库与产物）。
+- 安装包支持静默安装与自定义目录：`MicroPilot-Setup-2.1.0-beta.exe /S /D=<安装目录>`；卸载：`"<安装目录>\Uninstall MicroPilot.exe" /S`。
+- 发布到 GitHub Releases：`GH_TOKEN=<token> npm run release:github -- --repo Asdqq12316/MicroPilot --tag v2.1.0-beta --name "MicroPilot 2.1.0 Beta" --body-file docs/release-notes-2.1.0-beta.md --prerelease --assets release/MicroPilot-Setup-2.1.0-beta.exe,release/MicroPilot-Portable-2.1.0-beta.exe,tools/MicroPilot-CacheCleaner.exe`（脚本支持 `--dry-run` 仅校验 Token、仓库与产物）。
 
 ## 快捷键
 
@@ -287,20 +322,22 @@ electron/                 主进程与本地能力
   main.cjs                窗口、启动流程、IPC、协议服务
   preload.cjs             contextBridge 暴露的 window.api
   splash.html             启动闪屏
-  lib/                    fsapi / store / tools / pyapi / flash / projects / sim
+  lib/                    fsapi / store / tools / pyapi / flash / projects / sim / mcp（MCP 服务）/ mcp-docs（配置与教程）/ plugins（插件管理）
   python/                 mp_simulator.py（设备模拟器）、check_syntax.py（打包时复制到 resources/python-scripts）
 src/                      渲染进程（React）
   App.jsx                 全局状态编排、快捷键、菜单与业务流程
   components/             标题栏、活动栏、各侧栏面板、编辑器区、底部面板、弹窗等
   device/                 DeviceService（协议、文件传输）与传输层（Web Serial / 模拟器）
-  lib/                    模糊匹配、符号解析、快捷键、格式化工具
+  lib/                    模糊匹配、符号解析、快捷键、格式化工具、plugins（插件宿主与沙箱）
   data/                   补全数据、代码片段、功能清单
   monaco.js               Monaco 主题、补全、悬停、签名与符号提供器
   styles/                 设计变量与组件样式
 runtime/python/           内置便携 Python 3.13.14 运行时与 esptool 4.8.1（随包分发，约 39 MB）
-build/                    应用图标（icon.ico / icon.png）、portable.nsi（便携版缓存启动器脚本）等打包资源
-scripts/                  e2e.mjs（端到端测试）、make-icon.mjs（图标生成）、build-portable.mjs（便携版编译）、publish-release.mjs（GitHub 发布）
-history/                  历史版本归档（v1.0.0、v2.0.0-beta 完整源码快照与说明，不参与构建）
+build/                    应用图标（icon.ico / icon.png）、portable.nsi（便携版缓存启动器脚本）、cache-cleaner.nsi（缓存清理工具脚本）等打包资源
+scripts/                  e2e.mjs（端到端测试）、feature-test.mjs（MCP / 性能 / 插件功能测试）、make-icon.mjs、build-portable.mjs、build-cache-cleaner.mjs、mcp-bridge.mjs（MCP stdio 桥接）、publish-release.mjs（GitHub 发布）
+docs/                     文档：MCP.md（MCP 教程）、PLUGIN_RULES.md（插件规则）、PLUGINS.md（插件开发文档）、release-notes-*.md
+tools/                    便携版缓存清理工具（MicroPilot-CacheCleaner.exe、clear-portable-cache.cmd）
+history/                  历史版本归档（v1.0.0、v1.1.0、v2.0.0-beta 完整源码快照与说明，不参与构建）
 release/                  打包输出（不纳入版本库）：安装包、便携 exe、win-unpacked
 screenshots/              界面截图（由 E2E 运行时自动截取）
 ```
@@ -321,15 +358,28 @@ MP_E2E_EXE=release/win-unpacked/MicroPilot.exe MP_E2E_SHOTS=/tmp/mp-shots npm ru
 MP_E2E_EXE="C:/Users/<用户名>/AppData/Local/Programs/MicroPilot/MicroPilot.exe" MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
 
 # 测试便携版（首次启动会解压到本地缓存，后续启动直接复用）
-MP_E2E_EXE=release/MicroPilot-Portable-1.1.0.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
+MP_E2E_EXE=release/MicroPilot-Portable-2.1.0-beta.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
+```
+
+### 新功能测试（MCP / 性能 / 插件）
+
+`npm run test:features` 共 19 步，覆盖：MCP 握手与工具调用、编辑器与设备文件读写、运行代码、stdio 桥接、MCP 配置生成 / 导出 / 教程、MCP 启停与换端口、性能设置与状态栏指标、插件示例安装 / 命令 / 界面钩子（状态栏、样式、存储）/ 启停卸载、文件夹安装、权限裁剪与沙箱、静态扫描拦截高风险插件、修复工具（安全模式 / 清空存储 / 禁用全部）、本地 HTTP 服务上的 zip 链接安装，并检查渲染进程控制台无错误。
+
+```bash
+# 开发版
+npm run test:features
+
+# 打包版（免安装目录版或安装后的 exe）
+MP_FEATURE_EXE=release_build/win-unpacked/MicroPilot.exe node scripts/feature-test.mjs
 ```
 
 ## 数据存储与卸载
 
-- 应用设置保存在用户数据目录的 `settings.json`（主题、字体、缩进、串口波特率、自定义 Python 路径、最近项目等）。
+- 应用设置保存在用户数据目录的 `settings.json`（主题、字体、缩进、串口波特率、自定义 Python 路径、最近项目，以及 `perfMode` / `animations` / `lintDebounce` / `watcherInterval` / `perfShowStats`、`mcpEnabled` / `mcpPort`、`pluginsDisabled` / `pluginsSafeMode` 等）。
 - 模拟器文件系统保存在用户数据目录的 `simulator_fs/`，可在设备面板「重置模拟器」一键清空。
-- 卸载安装版时默认保留用户数据（设置、模拟器文件系统），如需彻底清除可手动删除 `%APPDATA%\MicroPilot`。
-- 便携版会把运行文件缓存到 `%LOCALAPPDATA%\MicroPilotPortable\app`（按版本校验，升级时自动替换），删除该目录不影响设置与模拟器数据，下次启动会重新解压。
+- 插件保存在 `plugins/`，插件私有存储在 `plugin-data/`，被隔离的损坏插件在 `plugins-quarantine/`，审计日志为 `plugin-audit.log`。
+- 卸载安装版时默认保留用户数据（设置、模拟器文件系统、插件），如需彻底清除可手动删除 `%APPDATA%\MicroPilot`。
+- 便携版会把运行文件缓存到 `%LOCALAPPDATA%\MicroPilotPortable\app`（按版本校验，升级时自动替换），删除该目录不影响设置与模拟器数据，下次启动会重新解压。可使用 `MicroPilot-CacheCleaner.exe`（或 `tools/clear-portable-cache.cmd`、`MicroPilot-CacheCleaner.exe /S`）一键清理缓存。
 - 电脑端运行、语法检查、模拟器与固件烧录默认全部使用内置 Python 运行时与内置 esptool；mip 安装在设备端由 MicroPython 固件执行。
 
 ## 问题反馈

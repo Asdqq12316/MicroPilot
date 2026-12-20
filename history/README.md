@@ -8,9 +8,20 @@
 
 | 版本 | 日期 | 状态 | 源码目录 | 安装包（GitHub Releases） |
 | --- | --- | --- | --- | --- |
-| **v1.1.0** | 2026-12-20 | 当前稳定版 | 仓库根目录 | 见 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) |
+| **v2.1.0-beta** | 2026-12-20 | 开发中（当前版本） | 仓库根目录 | 见 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) |
+| **v1.1.0** | 2026-12-20 | 已归档（1.x 稳定线最后版本） | [`v1.1.0/`](v1.1.0/) | [v1.1.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.1.0) |
 | **v1.0.0** | 2026-12-19 | 已归档 | [`v1.0.0/`](v1.0.0/) | [v1.0.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.0.0) |
 | **v2.0.0-beta** | 2026-12-19 | 已归档（2.0 停止开发） | [`v2.0.0-beta/`](v2.0.0-beta/) | [v2.0.0-beta Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.0.0-beta) |
+
+## v1.1.0
+
+- 定位：1.x 稳定线版本，重点优化启动速度（Electron 就绪后立即显示启动闪屏、工具链检测后台并行、闪屏最短展示 1.5 秒），便携版改为自定义 NSIS 缓存启动器（`%LOCALAPPDATA%\MicroPilotPortable\app`，二次启动约 0.5 秒）；功能与 1.0.0 一致（58 项）。
+- 源码：`history/v1.1.0/`（对应提交 `83d8588`）。
+- 安装包：
+  - `MicroPilot-Setup-1.1.0.exe` — 139,282,904 字节，SHA-256 `06d8680f9f3deac15f3728e1713bc3e6306b4904f44f8dfd323858cfac085b6a`
+  - `MicroPilot-Portable-1.1.0.exe` — 179,795,412 字节，SHA-256 `3e27e999b12c0d4ed4321fd1c21699b1beae5e29509ea2e6d8b8ac79b42c9cd8`
+- 下载：<https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.1.0>
+- 备注：便携版缓存可用 `tools/MicroPilot-CacheCleaner.exe` 或 `tools/clear-portable-cache.cmd` 清理（2.1.0-beta 起提供）。
 
 ## v1.0.0
 

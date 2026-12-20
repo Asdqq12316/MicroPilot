@@ -11,6 +11,10 @@ Unicode true
 !ifndef VERSION
   !define VERSION "1.1.0"
 !endif
+; VIProductVersion 只接受 X.X.X.X 四段纯数字；预发布版本号（如 2.1.0-beta）由构建脚本换算后传入
+!ifndef VERSION4
+  !define VERSION4 "1.1.0.0"
+!endif
 !ifndef APPDIR
   !define APPDIR "release\win-unpacked"
 !endif
@@ -38,7 +42,7 @@ ShowInstDetails nevershow
 ; 启动器窗口在双击后 <1 秒内出现，后续启动直接复用缓存。
 SetCompressor zlib
 
-VIProductVersion "${VERSION}.0"
+VIProductVersion "${VERSION4}"
 VIAddVersionKey "ProductName" "MicroPilot"
 VIAddVersionKey "FileDescription" "MicroPilot 便携版（首次启动解压到本地缓存，之后秒开）"
 VIAddVersionKey "FileVersion" "${VERSION}"

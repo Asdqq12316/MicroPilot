@@ -1,8 +1,8 @@
 {
   "name": "micropilot-ide",
   "productName": "MicroPilot",
-  "version": "1.1.0",
-  "description": "MicroPilot — 现代化 MicroPython 集成开发环境（内置运行时，零依赖开箱即用）",
+  "version": "2.1.0-beta",
+  "description": "MicroPilot — 现代化 MicroPython 集成开发环境（内置运行时，支持 MCP 接口、性能优化与插件系统）",
   "main": "electron/main.cjs",
   "author": "MicroPilot",
   "license": "MIT",
@@ -17,7 +17,10 @@
     "pack": "npm run build && npm run icon && electron-builder --win --x64 --dir && node scripts/build-portable.mjs",
     "dist": "npm run build && npm run icon && electron-builder --win --x64 && node scripts/build-portable.mjs",
     "portable": "node scripts/build-portable.mjs",
-    "release:github": "node scripts/publish-release.mjs"
+    "release:github": "node scripts/publish-release.mjs",
+    "test:features": "node scripts/feature-test.mjs",
+    "mcp": "node scripts/mcp-bridge.mjs",
+    "cleaner": "node scripts/build-cache-cleaner.mjs"
   },
   "devDependencies": {
     "@fontsource/inter": "^5.1.1",
@@ -71,6 +74,10 @@
           "!**/__pycache__/**",
           "!**/*.pyc"
         ]
+      },
+      {
+        "from": "scripts/mcp-bridge.mjs",
+        "to": "mcp-bridge.mjs"
       }
     ],
     "win": {

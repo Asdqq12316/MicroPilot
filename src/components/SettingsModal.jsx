@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Settings, Palette, Code2, Wrench, Cpu, CheckCircle2, AlertTriangle, RefreshCw, Moon, Sun, Monitor,
+  Gauge, Plug, Puzzle, Copy, FolderOpen, Trash2, RotateCcw, Eraser, Timer, Activity, Download,
+  Upload, Link2, ShieldCheck, ShieldAlert, BookOpen, FileJson, Search, HardDrive, Package,
 } from 'lucide-react';
 import { Modal } from './ui';
 
@@ -9,6 +11,9 @@ const NAV = [
   { id: 'editor', label: '编辑器', icon: Code2 },
   { id: 'runtime', label: '运行环境', icon: Wrench },
   { id: 'device', label: '设备与运行', icon: Cpu },
+  { id: 'perf', label: '性能', icon: Gauge },
+  { id: 'mcp', label: 'MCP 服务', icon: Plug },
+  { id: 'plugins', label: '插件', icon: Puzzle },
 ];
 
 const ACCENTS = [
@@ -17,6 +22,24 @@ const ACCENTS = [
   { id: 'emerald', name: '翡翠绿', color: '#34d399' },
   { id: 'amber', name: '琥珀橙', color: '#fbbf24' },
 ];
+
+const MCP_TOOL_NAMES = [
+  'get_state', 'get_editor_text', 'set_editor_text', 'insert_editor_text', 'open_file', 'run_code', 'stop_run',
+  'connect_device', 'disconnect_device', 'list_device_files', 'read_device_file', 'write_device_file',
+  'list_project_files', 'read_project_file', 'write_project_file', 'get_output',
+];
+
+const PERM_LABELS = {
+  commands: '命令',
+  editor: '编辑器',
+  ui: '界面元素',
+  settings: '设置',
+  storage: '插件存储',
+  files: '项目文件',
+  network: '网络请求',
+  notifications: '通知',
+  output: '输出日志',
+};
 
 function Row({ label, hint, children }) {
   return (
@@ -30,27 +53,119 @@ function Row({ label, hint, children }) {
   );
 }
 
-function Toggle({ checked, onChange, label }) {
+function Toggle({ checked, onChange, label, disabled }) {
   return (
-    <label className="switch-row">
-      <input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className={`switch-row ${disabled ? 'disabled' : ''}`}>
+      <input type="checkbox" checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span className="switch" />
       {label && <span>{label}</span>}
     </label>
   );
 }
 
-export default function SettingsModal({ settings: s, toolchain, info, onChange, onDetect, onClose }) {
+function jsonPath(p) {
+  return String(p || '').replace(/\\/g, '\\\\');
+}
+
+export default function SettingsModal({
+  settings: s, toolchain, info, onChange, onDetect, onClose,
+  plugins = [], onTogglePlugin, onReloadPlugins, onInstallSamplePlugin, onInstallPluginFolder,
+  onUninstallPlugin, onOpenPluginsDir, onOpenPluginDataDir, onInstallPluginFile, onInstallPluginUrl,
+  onRepairPlugins, onExitSafeMode, onClearLogs, onReloadWindow, onToast,
+}) {
   const [tab, setTab] = useState('appearance');
   const [detecting, setDetecting] = useState(false);
   const [pyPath, setPyPath] = useState(s.pythonPath || '');
+  const [mcpStatus, setMcpStatus] = useState(null);
+  const [mcpCfg, setMcpCfg] = useState(null);
+  const [portText, setPortText] = useState(String(s.mcpPort || 3927));
+  const [copied, setCopied] = useState('');
+  const [exportMsg, setExportMsg] = useState('');
+  const [perfInfo, setPerfInfo] = useState(null);
+  const [pluginQuery, setPluginQuery] = useState('');
+  const [pluginUrl, setPluginUrl] = useState('');
+  const [installingUrl, setInstallingUrl] = useState(false);
+  const [repairing, setRepairing] = useState(false);
+  const [repairReport, setRepairReport] = useState(null);
 
   useEffect(() => { setPyPath(s.pythonPath || ''); }, [s.pythonPath]);
+  useEffect(() => { setPortText(String(s.mcpPort || 3927)); }, [s.mcpPort]);
+
+  const refreshMcp = async () => {
+    try {
+      const st = await window.api.mcp.status();
+      setMcpStatus(st);
+      const cfg = await window.api.mcp.config();
+      setMcpCfg(cfg);
+    } catch (e) { /* ignore */ }
+  };
+  useEffect(() => {
+    if (tab === 'mcp') refreshMcp();
+    if (tab === 'perf') {
+      window.api.app.perfInfo().then(setPerfInfo).catch(() => {});
+    }
+  }, [tab, s.mcpEnabled, s.mcpPort]);
 
   const detect = async () => {
     setDetecting(true);
     try { await onDetect(pyPath.trim()); } catch (e) { /* ignore */ }
     setDetecting(false);
+  };
+
+  const setMcpEnabled = async (v) => {
+    await onChange({ mcpEnabled: v });
+    await refreshMcp();
+  };
+  const applyPort = async () => {
+    const p = Math.max(1024, Math.min(65535, Number(portText) || 3927));
+    setPortText(String(p));
+    await onChange({ mcpPort: p });
+    await refreshMcp();
+  };
+
+  const httpUrl = (mcpStatus && mcpStatus.url) || `http://127.0.0.1:${s.mcpPort || 3927}/mcp`;
+  const httpCfg = (mcpCfg && mcpCfg.http) || `{\n  "mcpServers": {\n    "micropilot": {\n      "url": "${httpUrl}"\n    }\n  }\n}`;
+  const stdioCfg = (mcpCfg && mcpCfg.stdio) || `{\n  "mcpServers": {\n    "micropilot": {\n      "command": "node",\n      "args": ["${jsonPath((info && info.mcpBridgePath) || 'scripts/mcp-bridge.mjs')}"]\n    }\n  }\n}`;
+  const copyText = async (text, tag) => {
+    try { await window.api.clipboard.writeText(text); setCopied(tag); setTimeout(() => setCopied(''), 1800); } catch (e) { /* ignore */ }
+  };
+  const exportCfg = async (kind) => {
+    try {
+      const res = await window.api.mcp.exportConfig(kind);
+      if (!res) return;
+      const msg = res.dir ? `已导出配置包到 ${res.dir}` : `已导出到 ${res.path}`;
+      setExportMsg(msg);
+      if (onToast) onToast('success', msg);
+    } catch (e) {
+      const msg = '导出失败：' + e.message;
+      setExportMsg(msg);
+      if (onToast) onToast('error', msg);
+    }
+  };
+
+  const safeMode = !!s.pluginsSafeMode;
+  const filteredPlugins = useMemo(() => {
+    const q = pluginQuery.trim().toLowerCase();
+    if (!q) return plugins || [];
+    return (plugins || []).filter((p) => `${p.name} ${p.id} ${p.description || ''} ${p.author || ''}`.toLowerCase().includes(q));
+  }, [plugins, pluginQuery]);
+
+  const installFromUrl = async () => {
+    const u = pluginUrl.trim();
+    if (!u || installingUrl) return;
+    setInstallingUrl(true);
+    try {
+      if (onInstallPluginUrl) await onInstallPluginUrl(u);
+      setPluginUrl('');
+    } catch (e) { /* toast already shown */ } finally { setInstallingUrl(false); }
+  };
+  const doRepair = async () => {
+    if (repairing) return;
+    setRepairing(true);
+    try {
+      const r = await onRepairPlugins();
+      if (r) setRepairReport(r);
+    } finally { setRepairing(false); }
   };
 
   const py = toolchain && toolchain.python;
@@ -121,13 +236,13 @@ export default function SettingsModal({ settings: s, toolchain, info, onChange, 
                   <span className="range-val">{s.fontSize}px</span>
                 </div>
               </Row>
-              <Row label="缩略图" hint="在编辑器右侧显示代码缩略图">
+              <Row label="缩略图" hint="在编辑器右侧显示代码缩略图（性能模式下自动关闭）">
                 <Toggle checked={s.minimap} onChange={(v) => onChange({ minimap: v })} />
               </Row>
               <Row label="自动换行" hint="长行在编辑器宽度内自动折行">
                 <Toggle checked={s.wordWrap} onChange={(v) => onChange({ wordWrap: v })} />
               </Row>
-              <Row label="粘性滚动" hint="滚动时把当前函数或类定义固定在编辑器顶部">
+              <Row label="粘性滚动" hint="滚动时把当前函数或类定义固定在编辑器顶部（性能模式下自动关闭）">
                 <Toggle checked={s.stickyScroll} onChange={(v) => onChange({ stickyScroll: v })} />
               </Row>
             </>
@@ -242,6 +357,281 @@ export default function SettingsModal({ settings: s, toolchain, info, onChange, 
               <Row label="删除前确认" hint="删除项目文件或设备文件前弹出确认对话框">
                 <Toggle checked={s.confirmDelete} onChange={(v) => onChange({ confirmDelete: v })} />
               </Row>
+            </>
+          )}
+
+          {tab === 'perf' && (
+            <>
+              <div className="set-section-title">性能优化</div>
+              <div className="callout" style={{ marginBottom: 12 }}>
+                <Gauge size={15} />
+                <div>性能模式会关闭缩略图、粘性滚动、界面动画与平滑光标，并把语法检查延迟与外部修改检测间隔加倍，适合低配电脑或超大项目。所有选项即时生效。</div>
+              </div>
+              <Row label="性能模式" hint="一键切换到轻量渲染配置（推荐低配电脑 / 远程桌面 / 超大项目开启）">
+                <Toggle checked={!!s.perfMode} onChange={(v) => onChange({ perfMode: v })} label={s.perfMode ? '已开启' : '标准'} />
+              </Row>
+              <Row label="界面动画与过渡" hint="菜单、弹窗、通知与面板的过渡动画；关闭后操作反馈更干脆">
+                <Toggle checked={s.animations !== false} onChange={(v) => onChange({ animations: v })} />
+              </Row>
+              <Row label="语法检查延迟" hint="停止输入后等待多久执行语法检查；越大越省 CPU，实时波浪线出现稍慢">
+                <div className="seg">
+                  {[{ v: 200, l: '200 ms' }, { v: 520, l: '520 ms' }, { v: 1000, l: '1000 ms' }].map((o) => (
+                    <button key={o.v} className={Number(s.lintDebounce) === o.v ? 'active' : ''} onClick={() => onChange({ lintDebounce: o.v })}>{o.l}</button>
+                  ))}
+                </div>
+              </Row>
+              <Row label="外部修改检测间隔" hint="定时检查已打开文件是否被其他程序修改；关闭后不再轮询磁盘">
+                <select className="select" value={Number(s.watcherInterval == null ? 2600 : s.watcherInterval)} onChange={(e) => onChange({ watcherInterval: Number(e.target.value) })}>
+                  <option value={2600}>2.6 秒（默认）</option>
+                  <option value={5000}>5 秒</option>
+                  <option value={10000}>10 秒</option>
+                  <option value={0}>关闭检测</option>
+                </select>
+              </Row>
+              <Row label="状态栏显示性能指标" hint="在状态栏右侧显示渲染进程内存占用与界面运行时长，每 2 秒刷新">
+                <Toggle checked={!!s.perfShowStats} onChange={(v) => onChange({ perfShowStats: v })} />
+              </Row>
+
+              <div className="set-section-title">启动耗时与内存</div>
+              <div className="perf-card">
+                <div className="perf-row">
+                  <span><Timer size={13} /> 上次启动耗时</span>
+                  <b>{perfInfo ? `${perfInfo.startupMs} ms` : '统计中…'}</b>
+                </div>
+                {perfInfo && perfInfo.phases && perfInfo.phases.length > 0 && (
+                  <div className="perf-phases">
+                    {perfInfo.phases.map((p) => (
+                      <span className="chip" key={p.label}>{p.label} {p.ms} ms</span>
+                    ))}
+                  </div>
+                )}
+                {perfInfo && (
+                  <div className="perf-row muted">
+                    <span><Activity size={13} /> 主进程已运行</span>
+                    <span>{Math.floor((perfInfo.uptimeSec || 0) / 60)} 分 {(perfInfo.uptimeSec || 0) % 60} 秒 · 主进程内存 {Math.round(((perfInfo.memory && perfInfo.memory.rss) || 0) / 1048576)} MB</span>
+                  </div>
+                )}
+              </div>
+              <div className="perf-actions">
+                <button className="btn" onClick={() => { if (onClearLogs) onClearLogs(); }}><Eraser size={13} /> 清空输出缓存</button>
+                <button className="btn" onClick={() => { if (onReloadWindow) onReloadWindow(); }}><RotateCcw size={13} /> 重载界面并释放内存</button>
+              </div>
+              <div className="field-hint" style={{ marginTop: 8 }}>重载界面会重新加载渲染进程（已打开的标签与项目会自动恢复），通常可回收数十 MB 内存。</div>
+            </>
+          )}
+
+          {tab === 'mcp' && (
+            <>
+              <div className="set-section-title">MCP 连接接口</div>
+              <div className="callout" style={{ marginBottom: 12 }}>
+                <Plug size={15} />
+                <div>MicroPilot 内置本地 <b>MCP（Model Context Protocol）</b> 服务，让 Claude、Cursor、VS Code 等 AI 客户端连接 IDE：读写编辑器、运行 MicroPython 代码、管理设备文件与项目文件。服务只监听本机 <span className="mono">127.0.0.1</span>，不会暴露到局域网。</div>
+              </div>
+              <Row label="启用 MCP 服务" hint="关闭后端口立即释放；修改端口后自动重启服务">
+                <Toggle checked={s.mcpEnabled !== false} onChange={setMcpEnabled} />
+              </Row>
+              <Row label="监听端口" hint="默认 3927；若被占用会自动尝试后续端口">
+                <div className="row-gap">
+                  <input className="input num" type="number" min="1024" max="65535" value={portText} onChange={(e) => setPortText(e.target.value)} style={{ width: 96 }} />
+                  <button className="btn" onClick={applyPort}>应用</button>
+                </div>
+              </Row>
+              <div className={`tool-card ${mcpStatus && mcpStatus.running ? 'ok' : 'bad'}`} style={{ marginTop: 6 }}>
+                <div className="tc-head">
+                  {mcpStatus && mcpStatus.running ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+                  <b>服务状态</b>
+                </div>
+                {mcpStatus && mcpStatus.running ? (
+                  <>
+                    <div className="tc-main">运行中 · {mcpStatus.tools} 个工具</div>
+                    <div className="tc-sub mono">{mcpStatus.url}</div>
+                    <div className="tc-sub">已处理请求 {mcpStatus.requests} 次{mcpStatus.errors ? ` · 失败 ${mcpStatus.errors} 次` : ''}</div>
+                  </>
+                ) : (
+                  <div className="tc-sub">{mcpStatus && mcpStatus.enabled ? `未启动${mcpStatus.lastError ? '：' + mcpStatus.lastError : ''}` : '服务已关闭'}</div>
+                )}
+              </div>
+
+              <div className="set-section-title">客户端配置与导出</div>
+              <div className="mcp-cfg">
+                <div className="mcp-cfg-head">
+                  <b>方式一：Streamable HTTP（推荐，Cursor / Windsurf / VS Code 等）</b>
+                  <div className="mcp-cfg-ops">
+                    <button className="link-btn" onClick={() => copyText(httpCfg, 'http')}><Copy size={12} /> {copied === 'http' ? '已复制' : '复制配置'}</button>
+                    <button className="link-btn" onClick={() => exportCfg('http')}><Download size={12} /> 导出 mcp.json</button>
+                  </div>
+                </div>
+                <pre className="code-box">{httpCfg}</pre>
+              </div>
+              <div className="mcp-cfg">
+                <div className="mcp-cfg-head">
+                  <b>方式二：stdio 桥接（Claude Desktop / Claude Code 等）</b>
+                  <div className="mcp-cfg-ops">
+                    <button className="link-btn" onClick={() => copyText(stdioCfg, 'stdio')}><Copy size={12} /> {copied === 'stdio' ? '已复制' : '复制配置'}</button>
+                    <button className="link-btn" onClick={() => exportCfg('stdio')}><Download size={12} /> 导出 mcp-stdio.json</button>
+                  </div>
+                </div>
+                <pre className="code-box">{stdioCfg}</pre>
+                <div className="field-hint">stdio 配置直接使用 MicroPilot 自带的 Node 运行时（<span className="mono">ELECTRON_RUN_AS_NODE=1</span>）执行桥接脚本，无需另外安装 Node.js；桥接脚本会把 stdio 消息转发到上面的 HTTP 地址。</div>
+              </div>
+              <div className="perf-actions" style={{ marginTop: 10 }}>
+                <button className="btn" onClick={() => exportCfg('bundle')}><Package size={13} /> 导出配置包（mcp.json + stdio + 使用教程）</button>
+                <button className="btn" onClick={() => exportCfg('http')}><FileJson size={13} /> 导出 HTTP 配置</button>
+                <button className="btn" onClick={() => exportCfg('stdio')}><FileJson size={13} /> 导出 stdio 配置</button>
+              </div>
+              {exportMsg && <div className="field-hint mcp-export-msg" style={{ marginTop: 8 }}>{exportMsg}</div>}
+
+              <div className="set-section-title"><BookOpen size={14} style={{ verticalAlign: -2 }} /> 使用教程</div>
+              <div className="mcp-tutorial">
+                <ol>
+                  <li><b>确认服务运行</b>：上方「启用 MCP 服务」保持开启，服务状态显示「运行中 · 16 个工具」。默认端口 <span className="mono">3927</span>，被占用时会自动尝试后续端口，以状态卡片显示的实际 URL 为准。</li>
+                  <li><b>选择接入方式</b>：支持 Streamable HTTP 的客户端（Cursor、Windsurf、VS Code 等）用「方式一」；只支持 stdio 的客户端（Claude Desktop、Claude Code 等）用「方式二」。</li>
+                  <li><b>导出或复制配置</b>：点击「复制配置」粘贴到客户端，或点击「导出 mcp.json / 导出 mcp-stdio.json」保存文件；「导出配置包」会一次生成两个配置文件和一份完整教程。</li>
+                  <li><b>配置客户端</b>：
+                    <ul>
+                      <li><b>Cursor</b>：项目根目录 <span className="mono">.cursor/mcp.json</span>，或 设置 → MCP → Add new MCP server，粘贴方式一配置。</li>
+                      <li><b>Claude Desktop</b>：<span className="mono">%APPDATA%\Claude\claude_desktop_config.json</span>，粘贴方式二配置后重启 Claude。</li>
+                      <li><b>VS Code（Copilot / Cline）</b>：<span className="mono">.vscode/mcp.json</span>，使用 <span className="mono">{`{ "servers": { "micropilot": { "type": "http", "url": "${httpUrl}" } } }`}</span>。</li>
+                    </ul>
+                  </li>
+                  <li><b>验证连接</b>：浏览器打开 <span className="mono">http://127.0.0.1:{s.mcpPort || 3927}/health</span> 应返回包含 <span className="mono">"ok":true</span> 的 JSON；或让 AI 调用 <span className="mono">get_state</span> 查看当前项目与设备状态。</li>
+                  <li><b>开始使用</b>：让 AI 调用 <span className="mono">set_editor_text</span> 写入代码、<span className="mono">run_code</span> 在模拟器/设备上运行并返回输出，或用 <span className="mono">write_project_file</span> 生成 <span className="mono">main.py</span>。未连接设备时 <span className="mono">run_code</span> 会自动连接内置模拟器。</li>
+                </ol>
+                <div className="mcp-tutorial-tip">
+                  <b>常见问题</b>：端口被占用时服务会自动顺延，请以设置页显示的实际 URL 重新复制配置；stdio 客户端启动失败时确认 <span className="mono">command</span> 指向存在的 MicroPilot.exe、<span className="mono">args</span> 指向 <span className="mono">mcp-bridge.mjs</span>；服务仅监听本机回环地址，请勿把端口转发到公网。
+                </div>
+              </div>
+
+              <div className="set-section-title">可用工具（16 个）</div>
+              <div className="mcp-tools">
+                {MCP_TOOL_NAMES.map((t) => <span className="chip mono" key={t}>{t}</span>)}
+              </div>
+              <div className="field-hint" style={{ marginTop: 8 }}>修改设置后若状态未刷新，重新打开本页即可。完整教程同时收录在仓库 <span className="mono">docs/MCP.md</span> 与 Release 页面。</div>
+            </>
+          )}
+
+          {tab === 'plugins' && (
+            <>
+              <div className="set-section-title">插件系统</div>
+              <div className="callout" style={{ marginBottom: 12 }}>
+                <Puzzle size={15} />
+                <div>插件放在用户数据目录的 <span className="mono">plugins/</span> 文件夹中，包含 <span className="mono">plugin.json</span>（清单与权限）和入口脚本（默认 <span className="mono">index.js</span>）。插件在受限沙箱中运行，按清单声明的权限访问界面元素、编辑器、设置、项目文件、存储与网络；高风险代码会被静态扫描拦截。</div>
+              </div>
+              {safeMode && (
+                <div className="plugin-safemode">
+                  <ShieldCheck size={16} />
+                  <div>
+                    <b>插件安全模式已开启</b>
+                    <div className="field-hint">所有插件已暂停加载。排查完可疑插件后，可点击右侧按钮退出安全模式。</div>
+                  </div>
+                  <button className="btn" onClick={() => onExitSafeMode && onExitSafeMode()}><RotateCcw size={13} /> 退出安全模式</button>
+                </div>
+              )}
+              <div className="plugin-toolbar">
+                <button className="btn" onClick={() => onOpenPluginsDir && onOpenPluginsDir()}><FolderOpen size={13} /> 打开插件目录</button>
+                <button className="btn" onClick={() => onOpenPluginDataDir && onOpenPluginDataDir()}><HardDrive size={13} /> 打开插件数据</button>
+                <button className="btn" onClick={() => onInstallSamplePlugin && onInstallSamplePlugin()}><Puzzle size={13} /> 安装示例插件</button>
+                <button className="btn" onClick={() => onInstallPluginFolder && onInstallPluginFolder()}><FolderOpen size={13} /> 从文件夹安装…</button>
+                <button className="btn" onClick={() => onInstallPluginFile && onInstallPluginFile()}><Upload size={13} /> 从压缩包安装…</button>
+                <button className="btn" onClick={() => onReloadPlugins && onReloadPlugins()}><RefreshCw size={13} /> 重新加载</button>
+                <button className="btn danger" onClick={doRepair} disabled={repairing} title="进入安全模式、禁用全部插件、清空插件存储并隔离损坏插件">
+                  {repairing ? <span className="btn-spin" /> : <ShieldAlert size={13} />} 修复工具
+                </button>
+              </div>
+              <div className="plugin-install-row">
+                <div className="plugin-url-input">
+                  <Link2 size={14} />
+                  <input
+                    className="input"
+                    placeholder="粘贴插件仓库链接（GitHub 仓库 / .zip 压缩包 / plugin.json 地址）"
+                    value={pluginUrl}
+                    onChange={(e) => setPluginUrl(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') installFromUrl(); }}
+                    spellCheck={false}
+                  />
+                  <button className="btn primary" onClick={installFromUrl} disabled={installingUrl || !pluginUrl.trim()}>
+                    {installingUrl ? <span className="btn-spin" /> : <Download size={13} />} 从链接安装
+                  </button>
+                </div>
+                <div className="field-hint">支持 <span className="mono">https://github.com/用户/仓库</span>（自动下载默认分支）、<span className="mono">https://.../plugin.zip</span> 或直接的 <span className="mono">plugin.json</span> 地址。安装前请阅读插件规则与权限清单。</div>
+              </div>
+              {repairReport && (
+                <div className="plugin-repair-report">
+                  <b><ShieldCheck size={14} style={{ verticalAlign: -2 }} /> 修复报告</b>
+                  <div>已进入安全模式，禁用 {repairReport.disabled.length} 个插件，清理 {repairReport.clearedStorage} 份插件存储{repairReport.quarantined.length ? `，隔离 ${repairReport.quarantined.length} 个损坏插件（${repairReport.quarantined.join('、')}）` : ''}。</div>
+                </div>
+              )}
+              <div className="plugin-search-row">
+                <Search size={14} />
+                <input className="input" placeholder="搜索已安装插件…" value={pluginQuery} onChange={(e) => setPluginQuery(e.target.value)} />
+                <span className="field-hint">共 {plugins.length} 个插件</span>
+              </div>
+              {info && info.pluginsDir && <div className="field-hint" style={{ margin: '4px 0 10px' }}>插件目录：<span className="mono">{info.pluginsDir}</span></div>}
+              {(!plugins || plugins.length === 0) ? (
+                <div className="plugin-empty">
+                  <Puzzle size={22} />
+                  <div>还没有安装插件</div>
+                  <div className="field-hint">点击「安装示例插件」体验：插入文件头注释、统计代码行数、插入 LED 模板、状态栏快捷入口与界面样式定制。</div>
+                </div>
+              ) : filteredPlugins.length === 0 ? (
+                <div className="plugin-empty"><div>没有匹配「{pluginQuery}」的插件</div></div>
+              ) : (
+                <div className="plugin-list">
+                  {filteredPlugins.map((p) => {
+                    const sec = p.security || { level: 'low', findings: [] };
+                    return (
+                      <div className={`plugin-card ${p.enabled ? '' : 'off'} ${p.blocked ? 'blocked' : ''}`} key={p.id}>
+                        <div className="plugin-head">
+                          <div className="plugin-title">
+                            <Puzzle size={15} />
+                            <b>{p.name}</b>
+                            <span className="chip">v{p.version}</span>
+                            {p.legacy && <span className="chip" title="未声明 permissions，按旧版插件最小权限运行">旧版规范</span>}
+                            {!p.enabled && !p.blocked && <span className="chip">已禁用</span>}
+                            {p.blocked && <span className="chip red">已拦截</span>}
+                            {p.error && !p.blocked && <span className="chip red">加载出错</span>}
+                          </div>
+                          <div className="plugin-ops">
+                            <Toggle checked={p.enabled} disabled={p.blocked} onChange={(v) => onTogglePlugin && onTogglePlugin(p.id, v)} />
+                            <button className="icon-btn sm" title="卸载插件" onClick={() => onUninstallPlugin && onUninstallPlugin(p.id)}><Trash2 size={13} /></button>
+                          </div>
+                        </div>
+                        {p.description && <div className="plugin-desc">{p.description}</div>}
+                        <div className="plugin-meta">
+                          <span className="mono">{p.id}</span>
+                          {p.author ? <span> · 作者 {p.author}</span> : null}
+                          <span> · API v{p.apiVersion || '1'}</span>
+                          <span> · {p.commands && p.commands.length ? `${p.commands.length} 条命令` : '无命令'}</span>
+                        </div>
+                        <div className="plugin-badges">
+                          {(p.permissions || []).map((perm) => (
+                            <span className="chip perm" key={perm} title={`权限：${PERM_LABELS[perm] || perm}`}>{PERM_LABELS[perm] || perm}</span>
+                          ))}
+                          {sec.level === 'low' && <span className="chip green" title="静态安全扫描未发现可疑代码"><ShieldCheck size={11} /> 扫描通过</span>}
+                          {sec.level === 'medium' && <span className="chip amber" title="静态安全扫描发现需留意的写法"><AlertTriangle size={11} /> 需留意 {sec.findings.length} 项</span>}
+                          {sec.level === 'high' && <span className="chip red" title="静态安全扫描发现高风险代码，已阻止加载"><ShieldAlert size={11} /> 高风险 {sec.findings.length} 项</span>}
+                        </div>
+                        {sec.findings && sec.findings.length > 0 && (
+                          <div className="plugin-findings">
+                            {sec.findings.map((f, i) => (
+                              <div key={i} className={f.severity === 'high' ? 'high' : 'medium'}>· [{f.severity === 'high' ? '高' : '中'}] {f.message}</div>
+                            ))}
+                          </div>
+                        )}
+                        {p.commands && p.commands.length > 0 && p.enabled && (
+                          <div className="plugin-cmds">
+                            {p.commands.map((c) => <span className="chip accent" key={c.id}>{c.title}</span>)}
+                          </div>
+                        )}
+                        {p.error && <div className="plugin-err">{p.error}</div>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="field-hint" style={{ marginTop: 12 }}>
+                插件规则与开发文档见仓库 <span className="mono">docs/PLUGIN_RULES.md</span>、<span className="mono">docs/PLUGINS.md</span>；插件 API 将在后续版本进行大规模破坏性更新，请关注 Release 说明。
+              </div>
             </>
           )}
         </div>
