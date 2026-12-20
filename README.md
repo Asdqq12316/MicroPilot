@@ -38,20 +38,33 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 
 更多截图见 [`screenshots/`](screenshots/)。
 
+历史版本源码与校验信息见 [`history/`](history/README.md)。
+
 ## 下载与安装
 
 前往 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) 页面下载最新版本（64 位 Windows）：
 
 | 产物 | 说明 |
 | --- | --- |
-| `MicroPilot-Setup-1.0.0.exe` | **Windows 安装包**（NSIS，约 133 MB）。双击安装，可自选安装目录，自动创建桌面与开始菜单快捷方式，可在「Windows 设置 → 应用」或安装目录下的 `Uninstall MicroPilot.exe` 卸载。 |
-| `MicroPilot-Portable-1.0.0.exe` | **便携单文件版**（约 120 MB）。双击直接运行，无需安装；首次启动会在临时目录解包内置文件，启动耗时约 40 秒，之后正常。 |
+| `MicroPilot-Setup-1.1.0.exe` | **Windows 安装包**（NSIS，约 133 MB）。双击安装，可自选安装目录，自动创建桌面与开始菜单快捷方式，可在「Windows 设置 → 应用」或安装目录下的 `Uninstall MicroPilot.exe` 卸载。安装后双击图标约 1 秒内出现启动闪屏。 |
+| `MicroPilot-Portable-1.1.0.exe` | **便携单文件版**（约 171 MB）。双击直接运行，无需安装。首次启动时启动器窗口会在 1 秒内出现并把运行文件解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`（本机约 25 秒，视磁盘与杀毒软件而定），**之后每次启动直接复用缓存，约 1 秒内出现启动闪屏**。 |
 
 > 两个产物均自带 Electron 运行时、便携 Python 3.13.14、esptool 4.8.1 以及模拟器与语法检查脚本，**无需任何前置环境**。
 >
 > 安装包未做商业代码签名，首次运行时 Windows SmartScreen 可能提示「已保护你的电脑」，点击「更多信息 → 仍要运行」即可。
+>
+> 早期版本（`v1.0.0`、`v2.0.0-beta`）的源码已归档到 [`history/`](history/README.md)，对应安装包可在 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) 中下载。
 
 **系统要求**：Windows 10 / 11（x64）。macOS 与 Linux 需从源码运行（见下文）。
+
+## 1.1.0 更新内容
+
+- **启动速度优化（重点）**：Electron 就绪后**立即创建并显示启动闪屏**，不再等待协议注册、IPC 注册或闪屏页面加载完成；工具链检测（Python / esptool 探测）改为后台并行执行，与工作区准备、界面构建重叠，不再阻塞主窗口创建；闪屏最短展示时间由 2.3 秒缩短到 1.5 秒；主窗口构建与工具链探测并发去重，避免重复启动 Python 进程。
+  - 实测（本机）：免安装目录版双击后约 **0.4~0.5 秒**出现启动窗口、约 3.8 秒进入主界面（此前需等待约 3.5 秒才出现闪屏）；便携版二次启动约 **1 秒内**出现启动闪屏。
+  - 新增启动诊断：设置环境变量 `MICROPILOT_STARTUP_LOG=<文件路径>` 后，主进程会把各阶段耗时（毫秒时间戳）写入该文件，便于定位慢启动环节。
+- **便携版启动器重写**：不再使用 electron-builder 默认的 portable 目标（每次启动都重新解压整个应用到临时目录，本机需 50 秒以上且没有任何窗口反馈），改为自定义 NSIS 缓存启动器（`build/portable.nsi` + `scripts/build-portable.mjs`）：首次启动立即显示解压进度窗口并缓存到本地，后续启动只比对版本号后直接拉起 `MicroPilot.exe`；版本升级时自动清理旧缓存重新解压。
+- **历史版本归档**：新增 [`history/`](history/README.md) 目录，保存 `v1.0.0` 与 `v2.0.0-beta` 的全部源码文件及校验信息；**`2.0.0-beta` 已停止开发**，后续以 1.x 稳定线为主。
+- 其余功能与 1.0.0 保持一致（58 项实用功能），版本号升级为 `1.1.0`。
 
 ## 功能特性
 
@@ -187,7 +200,7 @@ npm run dev
 npm run test:e2e
 ```
 
-启动时会显示带真实进度的启动闪屏（加载配置 → 检测工具链 → 准备工作区 → 构建界面 → 初始化编辑器 → 就绪）。
+启动时会显示带真实进度的启动闪屏（加载配置 → 准备环境 → 构建界面 → 初始化编辑器 → 就绪）；如需查看各阶段耗时，可设置 `MICROPILOT_STARTUP_LOG=<文件路径>`。
 
 > 若终端环境中全局设置了 `ELECTRON_RUN_AS_NODE=1`，Electron 会以 Node 模式启动并直接退出；启动或测试前请先清除该环境变量。
 
@@ -202,15 +215,20 @@ npm run pack
 
 # 生成 NSIS 安装包与便携单文件 exe（输出到 release/）
 npm run dist
+
+# 仅重新编译便携版（使用 release/win-unpacked，可指定 --app-dir 与 --out）
+npm run portable
 ```
 
 - 打包配置位于 `package.json` 的 `build` 字段（electron-builder 26）：`dist/` 与 `electron/` 打入 `app.asar`，`runtime/python/` 复制到 `resources/python/`，`electron/python/` 复制到 `resources/python-scripts/`；图标与安装器资源来自 `build/`。
+- 安装包由 electron-builder 的 `nsis` 目标生成；便携版 exe 由 `scripts/build-portable.mjs` 调用 NSIS（使用 electron-builder 缓存中的 makensis）编译 `build/portable.nsi` 生成，采用本地缓存启动，详见上文 1.1.0 更新内容。
 - 网络受限时可使用镜像环境变量：
   - `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`
   - `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`
   - `CSC_IDENTITY_AUTO_DISCOVERY=false`（跳过代码签名探测）
 - 更新内置运行时：下载 Windows embeddable 版 Python 解压到 `runtime/python/`，在 `python313._pth` 中追加 `Lib\site-packages` 与 `import site`，再执行 `pip install --target runtime/python/Lib/site-packages esptool==4.8.1` 安装 esptool。
-- 安装包支持静默安装与自定义目录：`MicroPilot-Setup-1.0.0.exe /S /D=<安装目录>`；卸载：`"<安装目录>\Uninstall MicroPilot.exe" /S`。
+- 安装包支持静默安装与自定义目录：`MicroPilot-Setup-1.1.0.exe /S /D=<安装目录>`；卸载：`"<安装目录>\Uninstall MicroPilot.exe" /S`。
+- 发布到 GitHub Releases：`GH_TOKEN=<token> npm run release:github -- --repo Asdqq12316/MicroPilot --tag v1.1.0 --name "MicroPilot 1.1.0" --body-file docs/release-notes-1.1.0.md --prerelease false --assets release/MicroPilot-Setup-1.1.0.exe,release/MicroPilot-Portable-1.1.0.exe`（脚本支持 `--dry-run` 仅校验 Token、仓库与产物）。
 
 ## 快捷键
 
@@ -280,8 +298,9 @@ src/                      渲染进程（React）
   monaco.js               Monaco 主题、补全、悬停、签名与符号提供器
   styles/                 设计变量与组件样式
 runtime/python/           内置便携 Python 3.13.14 运行时与 esptool 4.8.1（随包分发，约 39 MB）
-build/                    应用图标（icon.ico / icon.png）等打包资源
-scripts/                  e2e.mjs（端到端测试）、make-icon.mjs（图标生成）
+build/                    应用图标（icon.ico / icon.png）、portable.nsi（便携版缓存启动器脚本）等打包资源
+scripts/                  e2e.mjs（端到端测试）、make-icon.mjs（图标生成）、build-portable.mjs（便携版编译）、publish-release.mjs（GitHub 发布）
+history/                  历史版本归档（v1.0.0、v2.0.0-beta 完整源码快照与说明，不参与构建）
 release/                  打包输出（不纳入版本库）：安装包、便携 exe、win-unpacked
 screenshots/              界面截图（由 E2E 运行时自动截取）
 ```
@@ -301,8 +320,8 @@ MP_E2E_EXE=release/win-unpacked/MicroPilot.exe MP_E2E_SHOTS=/tmp/mp-shots npm ru
 # 测试安装版（先安装，再把路径指向安装目录下的 MicroPilot.exe）
 MP_E2E_EXE="C:/Users/<用户名>/AppData/Local/Programs/MicroPilot/MicroPilot.exe" MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
 
-# 测试便携版（首次启动需解包内置应用，启动耗时约 40 秒）
-MP_E2E_EXE=release/MicroPilot-Portable-1.0.0.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
+# 测试便携版（首次启动会解压到本地缓存，后续启动直接复用）
+MP_E2E_EXE=release/MicroPilot-Portable-1.1.0.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
 ```
 
 ## 数据存储与卸载
@@ -310,6 +329,7 @@ MP_E2E_EXE=release/MicroPilot-Portable-1.0.0.exe MP_E2E_SHOTS=/tmp/mp-shots npm 
 - 应用设置保存在用户数据目录的 `settings.json`（主题、字体、缩进、串口波特率、自定义 Python 路径、最近项目等）。
 - 模拟器文件系统保存在用户数据目录的 `simulator_fs/`，可在设备面板「重置模拟器」一键清空。
 - 卸载安装版时默认保留用户数据（设置、模拟器文件系统），如需彻底清除可手动删除 `%APPDATA%\MicroPilot`。
+- 便携版会把运行文件缓存到 `%LOCALAPPDATA%\MicroPilotPortable\app`（按版本校验，升级时自动替换），删除该目录不影响设置与模拟器数据，下次启动会重新解压。
 - 电脑端运行、语法检查、模拟器与固件烧录默认全部使用内置 Python 运行时与内置 esptool；mip 安装在设备端由 MicroPython 固件执行。
 
 ## 问题反馈

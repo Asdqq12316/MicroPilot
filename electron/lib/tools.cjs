@@ -143,19 +143,32 @@ async function findEsptool(py) {
   return { available: false, mode: '', version: '' };
 }
 
-async function detectAll(explicitPython) {
-  const py = await findPython(explicitPython);
-  const esptool = await findEsptool(py);
-  detected = {
-    python: py,
-    esptool,
-    platform: process.platform,
-    arch: process.arch,
-    node: process.versions.node,
-    electron: process.versions.electron,
-    at: Date.now(),
-  };
-  return detected;
+let detectPromise = null;
+let detectKey = '';
+
+function detectAll(explicitPython) {
+  // Coalesce concurrent probes (splash pre-warm + renderer tools:get) so Python/esptool are only
+  // spawned once per settings value.
+  const key = String(explicitPython || '');
+  if (detectPromise && detectKey === key) return detectPromise;
+  detectKey = key;
+  detectPromise = (async () => {
+    const py = await findPython(explicitPython);
+    const esptool = await findEsptool(py);
+    detected = {
+      python: py,
+      esptool,
+      platform: process.platform,
+      arch: process.arch,
+      node: process.versions.node,
+      electron: process.versions.electron,
+      at: Date.now(),
+    };
+    return detected;
+  })().finally(() => {
+    if (detectKey === key) detectPromise = null;
+  });
+  return detectPromise;
 }
 
 function getDetected() {

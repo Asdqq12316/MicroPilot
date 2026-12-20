@@ -1,4 +1,5 @@
 'use strict';
+const START_T0 = Date.now();
 const { app, BrowserWindow, ipcMain, dialog, shell, session, protocol, net, Menu, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -11,6 +12,17 @@ const pyapi = require('./lib/pyapi.cjs');
 const flash = require('./lib/flash.cjs');
 const sim = require('./lib/sim.cjs');
 const projects = require('./lib/projects.cjs');
+
+// Optional startup diagnostics: set MICROPILOT_STARTUP_LOG=<file> to append JSON lines with
+// millisecond timestamps relative to the moment this main module started executing.
+const STARTUP_LOG = process.env.MICROPILOT_STARTUP_LOG || '';
+function startupMark(phase, extra) {
+  if (!STARTUP_LOG) return;
+  try {
+    fs.appendFileSync(STARTUP_LOG, JSON.stringify({ at: Date.now(), t: Date.now() - START_T0, phase, ...(extra || {}) }) + '\n');
+  } catch (e) { /* ignore */ }
+}
+startupMark('main:loaded');
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
@@ -25,7 +37,7 @@ let rendererReady = false;
 let rendererReadyResolve = null;
 let pendingSerialCallback = null;
 let isQuitting = false;
-const MIN_SPLASH_MS = IS_TEST ? 600 : 2300;
+const MIN_SPLASH_MS = IS_TEST ? 600 : 1500;
 
 // Allow tests / portable verification to isolate runtime data (settings, simulator files).
 if (process.env.MICROPILOT_USER_DATA) {
@@ -54,27 +66,33 @@ function splashSend(payload) {
 }
 
 function createSplash() {
+  startupMark('splash:create');
   splashWindow = new BrowserWindow({
     width: 660,
     height: 440,
     frame: false,
     resizable: false,
     movable: true,
-    show: false,
+    // Show immediately so the window is on screen as early as possible; the splash page is a
+    // tiny local file and paints within a few frames on top of the matching background color.
+    show: true,
     center: true,
     skipTaskbar: true,
     backgroundColor: '#0a0e17',
     title: 'MicroPilot Splash',
-    webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
+    webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false },
   });
   splashWindow.setMenu(null);
   splashWindow.webContents.once('did-finish-load', () => {
+    startupMark('splash:loaded');
     splashLoaded = true;
     for (const p of splashQueue) splashWindow.webContents.send('splash:progress', p);
     splashQueue = [];
-    splashWindow.show();
+    if (splashWindow && !splashWindow.isDestroyed()) splashWindow.show();
+    startupMark('splash:shown');
   });
   splashWindow.loadFile(path.join(__dirname, 'splash.html'));
+  startupMark('splash:load-called');
 }
 
 function registerAppProtocol() {
@@ -163,29 +181,23 @@ function setupSerialPicker() {
 
 async function runStartup() {
   const t0 = Date.now();
-  createSplash();
   splashSend({ percent: 6, label: '加载应用配置', detail: '读取偏好设置与最近项目', step: 0 });
-  await new Promise((r) => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, 20));
   const settings = store.init();
+  startupMark('settings:loaded');
 
-  splashSend({ percent: 18, label: '检测工具链', detail: '正在查找 Python 解释器与 esptool…', step: 1 });
-  let toolchain = null;
-  try { toolchain = await tools.detectAll(settings.pythonPath); } catch (e) { toolchain = null; }
-  splashSend({
-    percent: 46,
-    label: '检测工具链',
-    detail: toolchain && toolchain.python.available ? `Python ${toolchain.python.version}${toolchain.python.bundled ? '（内置）' : ''}${toolchain.esptool.available ? ' · esptool ' + toolchain.esptool.version : ''}` : '未找到 Python，部分功能将不可用',
-    step: 1,
-  });
-
-  splashSend({ percent: 56, label: '准备工作区', detail: '初始化模拟器与项目模板', step: 2 });
+  // Toolchain probing spawns Python/esptool and can take a while on cold disks, so run it in the
+  // background while the workspace is prepared and the UI starts loading.
+  splashSend({ percent: 16, label: '准备运行环境', detail: '初始化模拟器并检测 Python 与 esptool…', step: 1 });
   try { fs.mkdirSync(sim.fsDir(), { recursive: true }); } catch (e) { /* ignore */ }
-  await new Promise((r) => setTimeout(r, 50));
+  const detectPromise = tools.detectAll(settings.pythonPath).catch(() => null);
+  startupMark('tools:detect-started');
 
-  splashSend({ percent: 68, label: '构建用户界面', detail: '加载编辑器内核与 MicroPython 语言服务…', step: 3 });
+  splashSend({ percent: 28, label: '构建用户界面', detail: '加载编辑器内核与 MicroPython 语言服务…', step: 2 });
   rendererReady = false;
   const readyPromise = new Promise((resolve) => { rendererReadyResolve = resolve; });
   createMainWindow();
+  startupMark('mainWindow:created');
   await new Promise((resolve) => {
     let done = false;
     const finish = () => { if (done) return; done = true; resolve(); };
@@ -193,21 +205,38 @@ async function runStartup() {
     mainWindow.webContents.once('did-finish-load', () => setTimeout(finish, 250));
     setTimeout(finish, 12000);
   });
-  splashSend({ percent: 86, label: '初始化编辑器', detail: '启动 Monaco 编辑器与终端…', step: 3 });
+  startupMark('mainWindow:loaded');
+
+  // Give toolchain detection a short grace period so the splash can show its result, but never
+  // let a slow probe block the editor from becoming ready.
+  const toolchain = await Promise.race([detectPromise, new Promise((r) => setTimeout(() => r(null), 2500))]);
+  if (toolchain) startupMark('tools:detected');
+  const tcSummary = toolchain && toolchain.python && toolchain.python.available
+    ? `Python ${toolchain.python.version}${toolchain.python.bundled ? '（内置）' : ''}${toolchain.esptool && toolchain.esptool.available ? ' · esptool ' + toolchain.esptool.version : ''}`
+    : '';
+  splashSend({
+    percent: 72,
+    label: '初始化编辑器',
+    detail: tcSummary ? `启动 Monaco 编辑器与终端… · ${tcSummary}` : '启动 Monaco 编辑器与终端…',
+    step: 3,
+  });
   await Promise.race([readyPromise, new Promise((r) => setTimeout(r, 9000))]);
-  splashSend({ percent: 96, label: '即将就绪', detail: '整理工作台…', step: 4 });
+  startupMark('renderer:ready');
+  splashSend({ percent: 94, label: '即将就绪', detail: '整理工作台…', step: 4 });
   const wait = Math.max(0, MIN_SPLASH_MS - (Date.now() - t0));
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   splashSend({ percent: 100, label: '启动完成', detail: '欢迎使用 MicroPilot', step: 5 });
-  await new Promise((r) => setTimeout(r, 260));
+  await new Promise((r) => setTimeout(r, 200));
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.show();
     mainWindow.focus();
   }
+  startupMark('mainWindow:shown');
   if (splashWindow && !splashWindow.isDestroyed()) {
     splashWindow.close();
     splashWindow = null;
   }
+  startupMark('startup:done');
 }
 
 function cleanError(e) {
@@ -358,10 +387,15 @@ if (!gotLock) {
     }
   });
   app.whenReady().then(async () => {
+    startupMark('app:ready');
+    // Create (and immediately show) the splash before anything else so the window appears as soon
+    // as Electron is ready, instead of waiting for IPC/protocol setup or disk work.
+    createSplash();
     Menu.setApplicationMenu(null);
     registerAppProtocol();
     registerIpc();
     setupSerialPicker();
+    startupMark('ipc:ready');
     try {
       await runStartup();
     } catch (e) {

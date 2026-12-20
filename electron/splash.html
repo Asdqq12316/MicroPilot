@@ -72,7 +72,7 @@
         <h1>MicroPilot</h1>
         <p>现代化 MicroPython 集成开发环境</p>
       </div>
-      <span class="ver">v1.0.0</span>
+      <span class="ver">v1.1.0</span>
     </div>
 
     <div class="center">
@@ -94,7 +94,7 @@
 </div>
 <script>
   const { ipcRenderer } = require('electron');
-  const STEP_NAMES = ['加载配置', '检测工具链', '准备工作区', '构建界面', '启动完成'];
+  const STEP_NAMES = ['加载配置', '准备环境', '构建界面', '初始化编辑器', '启动完成'];
   const stepsEl = document.getElementById('steps');
   STEP_NAMES.forEach((name) => {
     const d = document.createElement('div');

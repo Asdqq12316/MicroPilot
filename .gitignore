@@ -2,7 +2,7 @@
 node_modules/
 dist/
 release/
-release_out/
+release_*/
 *.log
 npm-debug.log*
 

@@ -1,7 +1,7 @@
 {
   "name": "micropilot-ide",
   "productName": "MicroPilot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MicroPilot — 现代化 MicroPython 集成开发环境（内置运行时，零依赖开箱即用）",
   "main": "electron/main.cjs",
   "author": "MicroPilot",
@@ -14,8 +14,10 @@
     "start": "npm run build && electron .",
     "app": "electron .",
     "test:e2e": "node scripts/e2e.mjs",
-    "pack": "npm run build && npm run icon && electron-builder --win --x64 --dir",
-    "dist": "npm run build && npm run icon && electron-builder --win --x64"
+    "pack": "npm run build && npm run icon && electron-builder --win --x64 --dir && node scripts/build-portable.mjs",
+    "dist": "npm run build && npm run icon && electron-builder --win --x64 && node scripts/build-portable.mjs",
+    "portable": "node scripts/build-portable.mjs",
+    "release:github": "node scripts/publish-release.mjs"
   },
   "devDependencies": {
     "@fontsource/inter": "^5.1.1",
@@ -79,12 +81,6 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
         }
       ]
     },
@@ -101,10 +97,6 @@
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
       "artifactName": "MicroPilot-Setup-${version}.${ext}"
-    },
-    "portable": {
-      "artifactName": "MicroPilot-Portable-${version}.${ext}",
-      "requestExecutionLevel": "user"
     }
   }
 }
