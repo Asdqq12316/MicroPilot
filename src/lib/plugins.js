@@ -30,14 +30,17 @@ export async function loadPlugins({ disabled = [], safeMode = false, makeApi } =
       unknownPermissions: f.unknownPermissions || [],
       security: f.security || { level: 'low', findings: [] },
       contributes: f.contributes || {},
+      system: !!f.system,
       enabled: false,
       blocked: false,
       commands: [],
       error: f.error || '',
     };
-    const wanted = !safeMode && !disabledSet.has(f.id);
+    const isSystem = !!f.system;
+    // 系统插件不受安全模式影响（安全模式只暂停用户插件），但仍遵循用户显式禁用
+    const wanted = isSystem ? !disabledSet.has(f.id) : (!safeMode && !disabledSet.has(f.id));
     if (wanted && !f.error) {
-      if (f.security && f.security.level === 'high') {
+      if (!isSystem && f.security && f.security.level === 'high') {
         entry.blocked = true;
         const highs = (f.security.findings || []).filter((x) => x.severity === 'high').map((x) => x.message);
         entry.error = '已阻止加载：安全扫描发现高风险代码（' + highs.slice(0, 2).join('；') + '）';

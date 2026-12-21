@@ -42,7 +42,7 @@ export default function StatusBar({
         <span>{devLabel}</span>
       </button>
       {project && (
-        <span className="status-item" title={project.path}>
+        <span className="status-item project-status" title={project.path}>
           <Folder size={12} /> <span>{project.name}</span>
         </span>
       )}

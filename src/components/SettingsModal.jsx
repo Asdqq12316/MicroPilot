@@ -17,10 +17,10 @@ const NAV = [
 ];
 
 const ACCENTS = [
-  { id: 'blue', name: '海洋蓝', color: '#4d8dff' },
-  { id: 'violet', name: '星云紫', color: '#a78bfa' },
-  { id: 'emerald', name: '翡翠绿', color: '#34d399' },
-  { id: 'amber', name: '琥珀橙', color: '#fbbf24' },
+  { id: 'blue', name: '蓝', color: '#4a7fb5' },
+  { id: 'violet', name: '紫', color: '#7c6fb0' },
+  { id: 'emerald', name: '绿', color: '#4f9d7a' },
+  { id: 'amber', name: '琥珀', color: '#b58a3c' },
 ];
 
 const MCP_TOOL_NAMES = [
@@ -36,6 +36,7 @@ const PERM_LABELS = {
   settings: '设置',
   storage: '插件存储',
   files: '项目文件',
+  filesystem: '本地文件',
   network: '网络请求',
   notifications: '通知',
   output: '输出日志',
@@ -144,6 +145,8 @@ export default function SettingsModal({
   };
 
   const safeMode = !!s.pluginsSafeMode;
+  const thonnyPlugin = (plugins || []).find((p) => p.id === 'system-thonny');
+  const thonnyReady = !!(thonnyPlugin && thonnyPlugin.enabled);
   const filteredPlugins = useMemo(() => {
     const q = pluginQuery.trim().toLowerCase();
     if (!q) return plugins || [];
@@ -229,6 +232,32 @@ export default function SettingsModal({
                   ))}
                 </div>
               </Row>
+              <div className="set-section-title">文件逻辑</div>
+              <Row
+                label="文件管理方式"
+                hint="由系统自带插件「Thonny 文件逻辑」（system-thonny）提供，可在「插件」页查看。切换后立即生效。"
+              >
+                <div className="seg">
+                  <button
+                    className={(s.fileMode || 'micro') === 'micro' ? 'active' : ''}
+                    onClick={() => onChange({ fileMode: 'micro' })}
+                  >当前布局（MicroPilot）</button>
+                  <button
+                    className={s.fileMode === 'thonny' ? 'active' : ''}
+                    onClick={() => onChange({ fileMode: 'thonny' })}
+                  >Thonny 风格</button>
+                </div>
+              </Row>
+              {s.fileMode === 'thonny' && !thonnyReady && (
+                <div className="callout" style={{ marginBottom: 12 }}>
+                  <AlertTriangle size={15} />
+                  <div>系统插件「Thonny 文件逻辑」当前未启用，Thonny 风格不会生效。请到「插件」页启用 system-thonny，或切回当前布局。</div>
+                </div>
+              )}
+              <div className="field-hint" style={{ marginBottom: 12 }}>
+                当前布局：左侧为资源管理器（按项目文件夹组织），支持全局搜索、项目同步与模板新建项目。<br />
+                Thonny 风格：左侧显示「此电脑」文件树（磁盘、用户目录、桌面、文档、下载）与最近文件，直接打开本地文件、不需要项目文件夹；隐藏资源管理器与全局搜索；运行前自动保存当前文件。
+              </div>
               <div className="set-section-title">编辑器外观</div>
               <Row label="字体大小" hint={`当前 ${s.fontSize} px`}>
                 <div className="range-row">
@@ -515,7 +544,7 @@ export default function SettingsModal({
               <div className="set-section-title">插件系统</div>
               <div className="callout" style={{ marginBottom: 12 }}>
                 <Puzzle size={15} />
-                <div>插件放在用户数据目录的 <span className="mono">plugins/</span> 文件夹中，包含 <span className="mono">plugin.json</span>（清单与权限）和入口脚本（默认 <span className="mono">index.js</span>）。插件在受限沙箱中运行，按清单声明的权限访问界面元素、编辑器、设置、项目文件、存储与网络；高风险代码会被静态扫描拦截。</div>
+                <div>插件放在用户数据目录的 <span className="mono">plugins/</span> 文件夹中，包含 <span className="mono">plugin.json</span>（清单与权限）和入口脚本（默认 <span className="mono">index.js</span>）。插件在受限沙箱中运行，按清单声明的权限访问界面元素、编辑器、设置、项目文件、本地文件、存储与网络；高风险代码会被静态扫描拦截。插件可通过 <span className="mono">micropilot.ui.kit</span> 使用内置 UI 组件库（按钮、输入框、列表、表格、标签页、对话框等），并可注册侧栏面板、活动栏按钮与欢迎页。系统自带插件 <span className="mono">system-thonny</span> 提供 Thonny 文件逻辑，不参与禁用与隔离。</div>
               </div>
               {safeMode && (
                 <div className="plugin-safemode">
@@ -580,12 +609,13 @@ export default function SettingsModal({
                   {filteredPlugins.map((p) => {
                     const sec = p.security || { level: 'low', findings: [] };
                     return (
-                      <div className={`plugin-card ${p.enabled ? '' : 'off'} ${p.blocked ? 'blocked' : ''}`} key={p.id}>
+                      <div className={`plugin-card ${p.enabled ? '' : 'off'} ${p.blocked ? 'blocked' : ''} ${p.system ? 'system' : ''}`} key={p.id}>
                         <div className="plugin-head">
                           <div className="plugin-title">
                             <Puzzle size={15} />
                             <b>{p.name}</b>
                             <span className="chip">v{p.version}</span>
+                            {p.system && <span className="chip accent" title="MicroPilot 内置的系统插件">系统插件</span>}
                             {p.legacy && <span className="chip" title="未声明 permissions，按旧版插件最小权限运行">旧版规范</span>}
                             {!p.enabled && !p.blocked && <span className="chip">已禁用</span>}
                             {p.blocked && <span className="chip red">已拦截</span>}
@@ -593,7 +623,9 @@ export default function SettingsModal({
                           </div>
                           <div className="plugin-ops">
                             <Toggle checked={p.enabled} disabled={p.blocked} onChange={(v) => onTogglePlugin && onTogglePlugin(p.id, v)} />
-                            <button className="icon-btn sm" title="卸载插件" onClick={() => onUninstallPlugin && onUninstallPlugin(p.id)}><Trash2 size={13} /></button>
+                            {!p.system && (
+                              <button className="icon-btn sm" title="卸载插件" onClick={() => onUninstallPlugin && onUninstallPlugin(p.id)}><Trash2 size={13} /></button>
+                            )}
                           </div>
                         </div>
                         {p.description && <div className="plugin-desc">{p.description}</div>}
@@ -607,9 +639,10 @@ export default function SettingsModal({
                           {(p.permissions || []).map((perm) => (
                             <span className="chip perm" key={perm} title={`权限：${PERM_LABELS[perm] || perm}`}>{PERM_LABELS[perm] || perm}</span>
                           ))}
-                          {sec.level === 'low' && <span className="chip green" title="静态安全扫描未发现可疑代码"><ShieldCheck size={11} /> 扫描通过</span>}
-                          {sec.level === 'medium' && <span className="chip amber" title="静态安全扫描发现需留意的写法"><AlertTriangle size={11} /> 需留意 {sec.findings.length} 项</span>}
-                          {sec.level === 'high' && <span className="chip red" title="静态安全扫描发现高风险代码，已阻止加载"><ShieldAlert size={11} /> 高风险 {sec.findings.length} 项</span>}
+                          {p.system && <span className="chip" title="MicroPilot 内置系统插件，代码随应用分发"><ShieldCheck size={11} /> 内置</span>}
+                          {!p.system && sec.level === 'low' && <span className="chip green" title="静态安全扫描未发现可疑代码"><ShieldCheck size={11} /> 扫描通过</span>}
+                          {!p.system && sec.level === 'medium' && <span className="chip amber" title="静态安全扫描发现需留意的写法"><AlertTriangle size={11} /> 需留意 {sec.findings.length} 项</span>}
+                          {!p.system && sec.level === 'high' && <span className="chip red" title="静态安全扫描发现高风险代码，已阻止加载"><ShieldAlert size={11} /> 高风险 {sec.findings.length} 项</span>}
                         </div>
                         {sec.findings && sec.findings.length > 0 && (
                           <div className="plugin-findings">

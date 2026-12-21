@@ -8,7 +8,8 @@
 
 | 版本 | 日期 | 状态 | 源码目录 | 安装包（GitHub Releases） |
 | --- | --- | --- | --- | --- |
-| **v2.1.0-beta** | 2026-12-20 | 开发中（当前版本） | 仓库根目录 | 见 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) |
+| **v2.2.0-beta** | 2026-12-20 | 开发中（当前版本） | 仓库根目录 | 见 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) |
+| **v2.1.0-beta** | 2026-12-20 | 已发布（预发布） | 提交 `6196900` | [v2.1.0-beta Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.1.0-beta) |
 | **v1.1.0** | 2026-12-20 | 已归档（1.x 稳定线最后版本） | [`v1.1.0/`](v1.1.0/) | [v1.1.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.1.0) |
 | **v1.0.0** | 2026-12-19 | 已归档 | [`v1.0.0/`](v1.0.0/) | [v1.0.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.0.0) |
 | **v2.0.0-beta** | 2026-12-19 | 已归档（2.0 停止开发） | [`v2.0.0-beta/`](v2.0.0-beta/) | [v2.0.0-beta Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.0.0-beta) |

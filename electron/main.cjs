@@ -126,7 +126,7 @@ function createSplash() {
     show: true,
     center: true,
     skipTaskbar: true,
-    backgroundColor: '#0a0e17',
+    backgroundColor: '#1b1b1b',
     title: 'MicroPilot Splash',
     webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false },
   });
@@ -167,7 +167,7 @@ function createMainWindow() {
     minHeight: 680,
     show: false,
     frame: false,
-    backgroundColor: '#0a0e17',
+    backgroundColor: '#1b1b1b',
     title: 'MicroPilot',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -242,7 +242,7 @@ async function runStartup() {
   // background while the workspace is prepared and the UI starts loading.
   splashSend({ percent: 16, label: '准备运行环境', detail: '初始化模拟器并检测 Python 与 esptool…', step: 1 });
   try { fs.mkdirSync(sim.fsDir(), { recursive: true }); } catch (e) { /* ignore */ }
-  try { plugins.ensureDir(); } catch (e) { /* ignore */ }
+  try { plugins.ensureDir(); plugins.ensureSystem(); } catch (e) { /* ignore */ }
   const detectPromise = tools.detectAll(settings.pythonPath).catch(() => null);
   startupMark('tools:detect-started');
   mark('准备环境');
@@ -354,6 +354,8 @@ function registerIpc() {
   });
   handle('app:add-recent', (p) => store.addRecent(p));
   handle('app:remove-recent', (p) => store.removeRecent(p));
+  handle('app:add-recent-file', (p) => store.addRecentFile(p));
+  handle('app:remove-recent-file', (p) => store.removeRecentFile(p));
   handle('app:open-external', (url) => {
     if (/^https?:\/\//i.test(String(url))) return shell.openExternal(url);
     return false;
@@ -398,6 +400,24 @@ function registerIpc() {
   handle('fs:write-binary', (p, b64) => fsapi.writeBinary(p, b64));
   handle('fs:stat', (p) => fsapi.stat(p));
   handle('fs:list-dir', (p) => fsapi.listDir(p));
+  handle('fs:roots', () => {
+    const fsm = require('fs');
+    const out = [];
+    const add = (name, p, icon) => { try { if (p && fsm.existsSync(p)) out.push({ name, path: p, icon, isDir: true }); } catch (e) { /* ignore */ } };
+    add('用户目录', app.getPath('home'), 'home');
+    add('桌面', app.getPath('desktop'), 'desktop');
+    add('文档', app.getPath('documents'), 'documents');
+    add('下载', app.getPath('downloads'), 'downloads');
+    if (process.platform === 'win32') {
+      for (let i = 67; i <= 90; i++) {
+        const drive = String.fromCharCode(i) + ':\\';
+        try { if (fsm.existsSync(drive)) out.push({ name: drive.slice(0, 2) + ' 盘', path: drive, icon: 'drive', isDir: true }); } catch (e) { /* ignore */ }
+      }
+    } else {
+      add('根目录', '/', 'drive');
+    }
+    return out;
+  });
   handle('fs:create-file', (p, content) => fsapi.createFile(p, content));
   handle('fs:create-dir', (p) => fsapi.createDir(p));
   handle('fs:rename', (a, b) => fsapi.renamePath(a, b));

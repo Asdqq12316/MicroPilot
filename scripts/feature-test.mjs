@@ -307,9 +307,12 @@ try {
   await step('Plugins: install sample from settings', async () => {
     await openSettings();
     await gotoTab('插件');
-    await main.waitForSelector('.plugin-empty');
+    await main.waitForSelector('.plugin-card.system', { timeout: 8000 });
+    const sysText = await main.locator('.plugin-card.system').innerText();
+    if (!sysText.includes('Thonny 文件逻辑') || !sysText.includes('系统插件')) throw new Error('system plugin card missing: ' + sysText.slice(0, 200));
+    if (await main.locator('.plugin-card.system .icon-btn[title="卸载插件"]').count()) throw new Error('system plugin should not be uninstallable');
     await main.locator('.plugin-toolbar .btn', { hasText: '安装示例插件' }).click();
-    await main.waitForSelector('.plugin-card', { timeout: 8000 });
+    await main.waitForFunction(() => document.querySelectorAll('.plugin-card').length >= 2, null, { timeout: 8000 });
     const t = await main.locator('.plugin-list').innerText();
     if (!t.includes('示例插件 · 代码工具') || !t.includes('4 条命令')) throw new Error('sample plugin not listed correctly: ' + t.slice(0, 200));
     if (!fs.existsSync(path.join(userDataDir, 'plugins', 'hello-plugin', 'plugin.json'))) throw new Error('sample plugin files not created');
@@ -357,12 +360,30 @@ try {
     if (styledOff) throw new Error('plugin style should be removed after toggle off');
   });
 
+  await step('Plugins: UI kit sidebar panel renders and interacts', async () => {
+    await main.locator('.activity-btn[data-activity="plugin:hello-panel"]').click();
+    await main.waitForSelector('.plugin-panel-host .pk-root', { timeout: 6000 });
+    const head = await main.locator('.plugin-panel-host').innerText();
+    if (!head.includes('示例插件面板') || !head.includes('UI 组件库')) throw new Error('ui kit panel content missing: ' + head.slice(0, 200));
+    await main.locator('.plugin-panel-host .btn', { hasText: '计数 0' }).click();
+    await main.waitForFunction(() => (document.querySelector('.plugin-panel-host')?.innerText || '').includes('计数 1'), null, { timeout: 4000 });
+    await main.locator('.plugin-panel-host .pk-tab', { hasText: '表格' }).click();
+    await main.waitForSelector('.plugin-panel-host .pk-table', { timeout: 4000 });
+    await main.locator('.plugin-panel-host .btn', { hasText: '打开对话框' }).click();
+    await main.waitForSelector('.pk-dialog', { timeout: 4000 });
+    await main.locator('.pk-dialog-foot .btn.primary', { hasText: '确定' }).click();
+    await main.waitForFunction(() => !document.querySelector('.pk-dialog'), null, { timeout: 4000 });
+    await main.locator('.activity-btn[data-activity="explorer"]').click();
+    await main.waitForTimeout(300);
+  });
+
   await step('Plugins: disable, enable, uninstall', async () => {
     await openSettings();
     await gotoTab('插件');
     await main.waitForSelector('.plugin-card');
+    const sampleCard = main.locator('.plugin-card', { hasText: '示例插件 · 代码工具' });
     // 禁用
-    await main.locator('.plugin-card .switch').click();
+    await sampleCard.locator('.switch').click();
     await main.waitForTimeout(500);
     let s = await getSettings();
     if (!(s.pluginsDisabled || []).includes('hello-plugin')) throw new Error('plugin not marked disabled');
@@ -377,13 +398,13 @@ try {
     // 重新启用
     await openSettings();
     await gotoTab('插件');
-    await main.locator('.plugin-card .switch').click();
+    await sampleCard.locator('.switch').click();
     await main.waitForTimeout(500);
     s = await getSettings();
     if ((s.pluginsDisabled || []).includes('hello-plugin')) throw new Error('plugin still disabled');
     // 卸载
-    await main.locator('.plugin-card .icon-btn[title="卸载插件"]').click();
-    await main.waitForSelector('.plugin-empty', { timeout: 6000 });
+    await sampleCard.locator('.icon-btn[title="卸载插件"]').click();
+    await main.waitForFunction(() => !(document.querySelector('.plugin-list')?.innerText || '').includes('示例插件'), null, { timeout: 6000 });
     if (fs.existsSync(path.join(userDataDir, 'plugins', 'hello-plugin'))) throw new Error('plugin folder not removed');
     await closeSettings();
   });
@@ -451,6 +472,7 @@ try {
     const s = await getSettings();
     if (s.pluginsSafeMode !== true) throw new Error('safe mode not enabled');
     if (!Array.isArray(s.pluginsDisabled) || s.pluginsDisabled.length < 2) throw new Error('plugins not disabled: ' + JSON.stringify(s.pluginsDisabled));
+    if ((s.pluginsDisabled || []).includes('system-thonny')) throw new Error('system plugin must not be disabled by repair');
     const dataDir = path.join(userDataDir, 'plugin-data');
     const left = fs.existsSync(dataDir) ? fs.readdirSync(dataDir).filter((f) => f.endsWith('.json')) : [];
     if (left.length) throw new Error('plugin storage not cleared: ' + left.join(','));
@@ -496,6 +518,74 @@ try {
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
+  });
+
+  await step('System plugin: Thonny file mode switch, This PC tree, recent files, welcome', async () => {
+    const sys = await main.evaluate(() => window.api.plugins.list().then((l) => l.find((p) => p.id === 'system-thonny')));
+    if (!sys || !sys.system || !(sys.permissions || []).includes('filesystem')) throw new Error('system plugin manifest invalid: ' + JSON.stringify(sys && { system: sys.system, perms: sys.permissions }));
+    const unErr = await main.evaluate(() => window.api.plugins.uninstall('system-thonny').then(() => '').catch((e) => e.message));
+    if (!/系统插件/.test(unErr)) throw new Error('system plugin uninstall should be rejected: ' + unErr);
+    await openSettings();
+    await gotoTab('外观');
+    await main.locator('.seg button', { hasText: 'Thonny 风格' }).click();
+    await main.waitForTimeout(500);
+    const s = await getSettings();
+    if (s.fileMode !== 'thonny') throw new Error('fileMode not persisted: ' + s.fileMode);
+    await closeSettings();
+    await main.waitForFunction(() => document.body.classList.contains('mp-thonny-mode'), null, { timeout: 5000 });
+    const hidden = await main.evaluate(() => ['explorer', 'search'].every((a) => {
+      const el = document.querySelector('.activity-btn[data-activity="' + a + '"]');
+      return !el || getComputedStyle(el).display === 'none';
+    }));
+    if (!hidden) throw new Error('explorer/search should be hidden in thonny mode');
+    if (!(await main.locator('.plugin-panel-host .tf-panel').count())) {
+      await main.locator('.activity-btn[data-activity="plugin:thonny-files"]').click();
+    }
+    await main.waitForSelector('.plugin-panel-host .tf-panel', { timeout: 6000 });
+    const roots = await main.locator('.plugin-panel-host .tf-tree > div').count();
+    if (roots < 2) throw new Error('this pc roots missing: ' + roots);
+    await main.locator('.plugin-panel-host .tf-row').first().click();
+    await main.waitForFunction(() => document.querySelectorAll('.plugin-panel-host .tf-row').length > 1, null, { timeout: 6000 });
+    const s2 = await getSettings();
+    if (!Array.isArray(s2.recentFiles) || !s2.recentFiles.some((r) => /main\.py$/.test(r.path))) throw new Error('recentFiles not recorded: ' + JSON.stringify(s2.recentFiles));
+    // 关闭全部标签页 -> 显示 Thonny 风格欢迎页
+    for (let i = 0; i < 20; i++) {
+      if (!(await main.locator('.tab').count())) break;
+      const firstTab = main.locator('.tab').first();
+      await firstTab.hover().catch(() => {});
+      await firstTab.locator('.tab-close').click({ timeout: 3000 }).catch(() => {});
+      await main.waitForTimeout(380);
+      for (let k = 0; k < 2; k++) {
+        const discard = main.locator('.modal .btn', { hasText: '不保存' });
+        if (!(await discard.count())) break;
+        await discard.first().click({ timeout: 3000 }).catch(() => {});
+        await main.waitForTimeout(380);
+      }
+    }
+    const tabsLeft = await main.locator('.tab').count();
+    const hostHtml = await main.evaluate(() => (document.querySelector('.editor-host')?.innerHTML || '').slice(0, 300));
+    if (tabsLeft) {
+      const tabNames = await main.evaluate(() => Array.from(document.querySelectorAll('.tab')).map((t) => t.innerText.replace(/\s+/g, ' ').slice(0, 40) + (t.className.includes('active') ? '*' : '')));
+      const modalTxt = await main.evaluate(() => (document.querySelector('.modal')?.innerText || '').slice(0, 160).replace(/\s+/g, ' '));
+      throw new Error('tabs still open before welcome: ' + tabsLeft + ' ' + JSON.stringify(tabNames) + ' modal=' + modalTxt);
+    }
+    await main.waitForSelector('.plugin-welcome .tw-wrap', { timeout: 6000 }).catch(() => {
+      throw new Error('welcome missing; host=' + hostHtml);
+    });
+    const wtxt = await main.locator('.plugin-welcome').innerText();
+    if (!wtxt.includes('Thonny 文件模式') || !wtxt.includes('最近文件')) throw new Error('thonny welcome missing: ' + wtxt.slice(0, 200));
+    await main.locator('.plugin-welcome .tw-recent-row').first().click();
+    await main.waitForSelector('.tab.active', { timeout: 6000 });
+    // 切回当前布局
+    await openSettings();
+    await gotoTab('外观');
+    await main.locator('.seg button', { hasText: '当前布局' }).click();
+    await main.waitForTimeout(500);
+    await closeSettings();
+    await main.waitForFunction(() => !document.body.classList.contains('mp-thonny-mode'), null, { timeout: 5000 });
+    const s3 = await getSettings();
+    if (s3.fileMode !== 'micro') throw new Error('fileMode not restored: ' + s3.fileMode);
+    if (!(await main.locator('.activity-btn[data-activity="explorer"]').isVisible())) throw new Error('explorer should be visible in micro mode');
   });
 
   const realErrors = consoleErrors.filter((e) => !/Security Warning|Content-Security-Policy|Autofill|DevTools/i.test(e));

@@ -1,4 +1,4 @@
-# MicroPilot 插件开发文档（2.1.0-beta）
+# MicroPilot 插件开发文档（2.2.0-beta）
 
 > **破坏性更新声明**：插件系统处于 beta 阶段，后续版本将对清单字段、权限模型、宿主 API、包格式与沙箱实现进行大规模破坏性更新。请锁定 `apiVersion` 并关注 Release Notes。
 >
@@ -50,7 +50,7 @@
 | `author` | 否 | 作者 |
 | `homepage` | 否 | 仓库或主页链接 |
 | `main` | 否 | 入口脚本，默认 `index.js` |
-| `apiVersion` | 否 | 插件规范版本，2.1 建议填 `"2"`；缺省按 `"1"` 旧版规范处理 |
+| `apiVersion` | 否 | 插件规范版本，2.2 建议填 `"2"`；缺省按 `"1"` 旧版规范处理 |
 | `permissions` | 否 | 权限数组，见下表；`"*"` 或 `"all"` 申请全部权限。**缺省时按旧版最小权限运行** |
 | `styles` | 否 | 样式文件列表（相对插件目录的 `.css`）；插件目录顶层的 `.css` 也会被读取 |
 | `contributes` | 否 | 预留的声明式贡献点（当前版本以 API 注册为准） |
@@ -66,7 +66,8 @@
 | `ui` | `micropilot.ui.*` | `micropilot.ui` 为 `undefined` |
 | `settings` | `micropilot.settings.*` | `micropilot.settings` 为 `undefined` |
 | `storage` | `micropilot.storage.*` | `micropilot.storage` 为 `undefined` |
-| `files` | `micropilot.files.*` | `micropilot.files` 为 `undefined` |
+| `files` | `micropilot.files.*`（项目内文件） | `micropilot.files` 为 `undefined` |
+| `filesystem` | `micropilot.fsx.*`、`micropilot.workspace.*`（本地文件与宿主动作） | `micropilot.fsx` / `micropilot.workspace` 为 `undefined` |
 | `network` | `micropilot.net.*` | `micropilot.net` 为 `undefined` |
 
 ## 3. 入口脚本
@@ -108,13 +109,15 @@ module.exports = {
 
 | 成员 | 说明 |
 | --- | --- |
-| `micropilot.version` | 宿主 API 版本字符串（`"2.1"`） |
-| `micropilot.plugin` | `{ id, name, version, dir, apiVersion }` |
+| `micropilot.version` | 宿主 API 版本字符串（`"2.2"`） |
+| `micropilot.plugin` | `{ id, name, version, dir, apiVersion, system }` |
 | `micropilot.registerCleanup(fn)` | 注册清理函数，插件卸载 / 禁用 / 重载时调用 |
 
 ### `commands`（始终可用）
 
 - `register(id, title, run)` → `{ dispose() }`：注册命令，`id` 在插件内唯一；`run` 可返回 Promise。命令出现在命令面板「插件」分类中。
+- `execute(idOrTitle)`：执行本插件已注册的命令，返回 `boolean`。
+- `list()`：返回本插件已注册命令 `[{ id, title }]`。
 
 ### `output` / `notify`（始终可用）
 
@@ -146,6 +149,43 @@ module.exports = {
 | `setThemeVar(name, value)` | 覆盖 CSS 变量（如 `--bg-editor`、`--font-mono`），`name` 须为 `--xxx` 形式 |
 | `dom.query(selector)` / `dom.queryAll(selector)` | 查询界面 DOM 元素 |
 | `dom.document` / `dom.window` | 原生 `document` / `window` 对象（获得 `ui` 权限后可用） |
+| `kit` | 内置 UI 组件库，见下节 |
+| `registerSidebarPanel({ id, title, icon, order, mode, render })` → `{ dispose(), update(patch) }` | 注册侧栏面板，并在活动栏添加按钮；`icon` 为内置图标名（`monitor`、`folder`、`files`、`puzzle`、`cpu`、`terminal`、`search`、`settings`、`file`、`code`、`list`、`grid`、`drive`、`info`、`package`、`wrench`、`book`）；`mode` 可为 `'thonny'` 或 `'micro'`，限定只在对应文件逻辑下显示；`render` 返回 React 节点 |
+| `registerWelcome({ id, mode, render })` → `{ dispose() }` | 注册自定义欢迎页（没有打开文件时显示）；`mode` 同上 |
+| `addBodyClass(name)` → `{ set(on), dispose() }` | 切换 `document.body` 上的样式类，插件卸载 / 重载时自动移除 |
+
+#### 插件 UI 组件库（`micropilot.ui.kit`）
+
+组件库与宿主共用同一套 `.pk-*` 样式，自动跟随主题、强调色与界面缩放，插件不需要自带 CSS，也不需要打包 React。插件脚本用 `const K = micropilot.ui.kit; const h = K.h;` 以 `h(Component, props, ...children)` 方式书写界面：
+
+| 分类 | 成员 |
+| --- | --- |
+| 基础 | `h`（`React.createElement`）、`React`、`useState`、`useEffect`、`useMemo`、`useCallback`、`useRef`、`Glyph({ name, size })` |
+| 按钮与表单 | `Button({ variant: 'primary' \| 'danger' \| 'ghost', size: 'sm' \| 'xs', icon, disabled, onClick })`、`IconButton({ title, icon })`、`Input({ value, onChange, mono, placeholder })`、`Textarea`、`Select({ options: [{ value, label }], value, onChange })`、`Checkbox({ checked, onChange, label })`、`Field({ label, hint })`、`Form({ onSubmit })` |
+| 容器与文本 | `Panel({ title, subtitle, actions })`、`Section({ title })`、`Toolbar`、`Text({ muted })`、`Title`、`KV({ items: [{ k, v }] })`、`Empty`、`Spinner` |
+| 数据展示 | `List({ items: [{ id, title, subtitle, icon, selected, onClick, actions }], empty })`、`Table({ columns: [{ key, title, mono, render }], rows })`、`Tabs({ tabs: [{ id, title, render }], active, onChange })`、`Badge({ color: 'accent' \| 'green' \| 'red' \| 'yellow' })` |
+| 浮层 | `Dialog({ open, title, onClose, footer, width })`、`Menu({ x, y, items: [{ label, icon, onClick, danger, sep }], onClose })` |
+
+示例（注册一个使用组件库的侧栏面板）：
+
+```js
+module.exports = {
+  activate(micropilot) {
+    const K = micropilot.ui.kit;
+    const h = K.h;
+    function MyPanel() {
+      const [n, setN] = K.useState(0);
+      return h('div', { className: 'pk-root' },
+        h(K.Panel, { title: '我的面板', subtitle: 'ui.kit' },
+          h(K.Button, { variant: 'primary', onClick: () => setN(n + 1) }, '计数 ' + n),
+          h(K.List, { items: [{ id: 'a', title: '条目 A', subtitle: '点击', onClick: () => setN(n + 1) }] })));
+    }
+    micropilot.ui.registerSidebarPanel({ id: 'my-panel', title: '我的面板', icon: 'puzzle', order: 50, render: () => h(MyPanel) });
+  },
+};
+```
+
+> 面板的 `render` 返回 React 元素即可（如 `() => h(MyPanel)`）；在组件内使用 `K.useState` 等 Hook 时请保持与普通 React 函数组件相同的规则。渲染异常会被宿主的错误边界捕获并在面板内显示错误信息，不会导致主界面崩溃。
 
 ### `settings`（权限 `settings`）
 
@@ -172,10 +212,41 @@ module.exports = {
 
 仅接受项目内相对路径；绝对路径、`..`、盘符路径会被拒绝。
 
+### `fsx`（权限 `filesystem`）—— 本地文件系统
+
+| 方法 | 说明 |
+| --- | --- |
+| `roots()` | 返回根节点列表 `[{ name, path, icon, isDir }]`：用户目录、桌面、文档、下载与全部磁盘盘符 |
+| `listDir(path)` | 列出目录内容 `[{ name, path, isDir, size, mtime, ext, hidden }]` |
+| `stat(path)` | `{ exists, isDir, size, mtime }` |
+| `readFile(path)` / `writeFile(path, content)` | 读取 / 写入文本文件（UTF-8） |
+| `createFile(path, content)` / `createDir(path)` | 新建文件 / 文件夹（已存在时报错） |
+| `rename(oldPath, newPath)` / `trash(path)` / `reveal(path)` | 重命名、移入系统回收站、在资源管理器中显示 |
+| `openFile(path)` | 在编辑器中打开本地文件，返回 `Promise<boolean>` |
+| `activeFile()` | 当前活动标签页的本地文件路径（未打开文件时为空字符串） |
+| `recentFiles()` | 最近文件列表 `[{ path, name, at }]`（与设置项 `recentFiles` 同步，最多 20 条） |
+
+### `workspace`（权限 `filesystem`）—— 宿主动作
+
+`openFileDialog()`、`openFolderDialog()`、`openProject(path)`、`openPath(path)`、`newUntitled()`、`saveActive()`、`newProject()`、`connectSim()`、`getFileMode()`（`'micro' | 'thonny'`）、`setFileMode(mode)`、`showPanel(panelId)`（显示指定侧栏面板并展开侧栏）。
+
 ### `net`（权限 `network`）
 
 - `getText(url)` → `Promise<string>`：发起 http/https GET，返回文本（12 秒超时，最多 1 MB）。
 - `request(url)` → `Promise<{ ok, status, text }>`。
+
+## 4.1 系统插件（system-thonny）
+
+MicroPilot 2.2 起内置一个系统插件 **Thonny 文件逻辑**：
+
+- 位置：`<用户数据>/plugins/system-thonny/`，由主进程在启动与列出插件时自动写入 / 更新，清单包含 `"system": true`。
+- 能力：权限 `commands`、`editor`、`ui`、`settings`、`filesystem`、`notifications`、`output`；使用 `micropilot.ui.kit` 与 `fsx` / `workspace` 注册「此电脑」侧栏面板（`id: thonny-files`，`mode: 'thonny'`）与 Thonny 风格欢迎页，并通过 `addBodyClass('mp-thonny-mode')` 切换布局。
+- 规则：
+  - 不可卸载（`uninstall('system-thonny')` 会报错），不能通过安装功能覆盖（`id` 以 `system-` 开头或清单声明 `system: true` 的插件会被拒绝安装）；
+  - 不参与静态安全扫描拦截，不参与修复工具的「禁用全部」与隔离，安全模式下仍会加载；
+  - 用户仍可在插件管理页显式禁用它（禁用时若处于 Thonny 风格会自动切回当前布局）；
+  - 通过设置项 `fileMode`（`'micro'` / `'thonny'`）控制是否启用 Thonny 文件逻辑，设置页「外观 → 文件逻辑」提供切换按钮。
+- 参考实现即 `electron/lib/plugins.cjs` 中的 `SYSTEM_THONNY_SOURCE`，可作为开发复杂 UI 插件的完整示例。
 
 ## 5. 安装与分发
 
@@ -203,6 +274,11 @@ my-plugin/
 - **中风险（提示）**：`document.`、`window.`、`fetch(`、`localStorage`/`sessionStorage`、`navigator`、动态 `import(`、十六进制转义、`atob(`。
 
 高风险插件会在管理页显示「已拦截」并拒绝执行；中风险插件可运行但会列出发现项，建议改写为使用宿主 API。
+
+## 6.1 权限补充（2.2）
+
+- 2.2 新增 `filesystem` 权限（本地文件与宿主动作，见 `fsx` / `workspace`），`ALL_PERMISSIONS` 现为 `commands`、`editor`、`ui`、`settings`、`storage`、`files`、`filesystem`、`network`、`notifications`、`output`。
+- 静态扫描规则不变：高风险写法仍直接拦截；`fsx` 由宿主执行并返回数据，插件脚本中无需出现 `require`、`process`、`document` 等关键字。
 
 ## 7. 旧版兼容（apiVersion 1）
 

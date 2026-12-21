@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  Files, Search, Cpu, LayoutGrid, ListTree, Settings, HelpCircle, Terminal,
+  Files, Search, Cpu, LayoutGrid, ListTree, Settings, HelpCircle, Terminal, Puzzle,
 } from 'lucide-react';
 
 const TOP = [
@@ -13,6 +13,7 @@ const TOP = [
 
 export default function ActivityBar({
   activity, sidebarVisible, onSelect, deviceStatus, problemCount, onSettings, onHelp, onTogglePanel, panelVisible,
+  panels = [],
 }) {
   return (
     <aside className="activitybar">
@@ -22,6 +23,7 @@ export default function ActivityBar({
         return (
           <button
             key={it.id}
+            data-activity={it.id}
             className={`activity-btn ${active ? 'active' : ''}`}
             title={it.label}
             onClick={() => onSelect(it.id)}
@@ -30,6 +32,21 @@ export default function ActivityBar({
             {it.id === 'device' && deviceStatus === 'connected' && <span className="ab-dot" />}
             {it.id === 'device' && deviceStatus === 'connecting' && <span className="ab-dot connecting" />}
             {it.id === 'explorer' && problemCount > 0 && <span className="ab-count">{problemCount > 99 ? '99+' : problemCount}</span>}
+          </button>
+        );
+      })}
+      {panels.map((p) => {
+        const Icon = p.icon || Puzzle;
+        const active = activity === p.id && sidebarVisible;
+        return (
+          <button
+            key={p.id}
+            data-activity={p.id}
+            className={`activity-btn ${active ? 'active' : ''}`}
+            title={p.title}
+            onClick={() => onSelect(p.id)}
+          >
+            <Icon size={19} strokeWidth={1.8} />
           </button>
         );
       })}

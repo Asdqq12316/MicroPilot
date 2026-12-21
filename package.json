@@ -1,8 +1,8 @@
 {
   "name": "micropilot-ide",
   "productName": "MicroPilot",
-  "version": "2.1.0-beta",
-  "description": "MicroPilot — 现代化 MicroPython 集成开发环境（内置运行时，支持 MCP 接口、性能优化与插件系统）",
+  "version": "2.2.0-beta",
+  "description": "MicroPilot — MicroPython 集成开发环境（内置运行时，支持 MCP 接口、性能优化、插件系统与插件 UI 组件库、Thonny 文件逻辑系统插件）",
   "main": "electron/main.cjs",
   "author": "MicroPilot",
   "license": "MIT",

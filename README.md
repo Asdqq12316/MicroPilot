@@ -14,8 +14,9 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 - **自带设备模拟器**：没有开发板也能完整体验连接、REPL、运行、上传、同步、备份等全部流程；模拟器文件系统持久化保存。
 - **现代编辑器体验**：Monaco 智能补全（20+ MicroPython 模块，带中文说明）、函数签名提示、悬停文档、大纲、符号跳转、全局搜索、命令面板、暗 / 亮双主题。
 - **真正的工程化能力**：项目同步、设备备份、固件烧录向导、mip 包管理器、问题面板、自动保存、会话恢复、可拖拽面板与界面缩放。
-- **64 项实用功能**，全部真实可用；核心路径由 20 步端到端测试与 19 步新功能测试覆盖。
-- **2.1.0 Beta 新增**：本地 MCP 连接接口（含配置导出与内置教程）、性能优化设置、类 VS Code 的插件系统（权限、界面定制、安全扫描与修复工具）。
+- **68 项实用功能**，全部真实可用；核心路径由 20 步端到端测试与 21 步新功能测试覆盖。
+- **2.2.0 Beta 新增**：界面去除 AI 味（中性灰配色、系统字体、无渐变 / 发光 / 毛玻璃）、插件 UI 组件库（`micropilot.ui.kit` 与侧栏面板 / 欢迎页挂载）、Thonny 文件逻辑系统插件（设置中一键切换）。
+- **2.1.0 Beta 已有**：本地 MCP 连接接口（含配置导出与内置教程）、性能优化设置、类 VS Code 的插件系统（权限、界面定制、安全扫描与修复工具）。
 
 ![欢迎页](screenshots/01-welcome.png)
 
@@ -47,21 +48,31 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 
 | 产物 | 说明 |
 | --- | --- |
-| `MicroPilot-Setup-2.1.0-beta.exe` | **Windows 安装包**（NSIS，约 133 MB）。双击安装，可自选安装目录，自动创建桌面与开始菜单快捷方式，可在「Windows 设置 → 应用」或安装目录下的 `Uninstall MicroPilot.exe` 卸载。安装后双击图标约 1 秒内出现启动闪屏。 |
-| `MicroPilot-Portable-2.1.0-beta.exe` | **便携单文件版**（约 171 MB）。双击直接运行，无需安装。首次启动时启动器窗口会在 1 秒内出现并把运行文件解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`（本机约 25 秒，视磁盘与杀毒软件而定），**之后每次启动直接复用缓存，约 1 秒内出现启动闪屏**。 |
+| `MicroPilot-Setup-2.2.0-beta.exe` | **Windows 安装包**（NSIS，约 132 MB）。双击安装，可自选安装目录，自动创建桌面与开始菜单快捷方式，可在「Windows 设置 → 应用」或安装目录下的 `Uninstall MicroPilot.exe` 卸载。安装后双击图标约 1 秒内出现启动闪屏。 |
+| `MicroPilot-Portable-2.2.0-beta.exe` | **便携单文件版**（约 170 MB）。双击直接运行，无需安装。首次启动时启动器窗口会在 1 秒内出现并把运行文件解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`（本机约 25 秒，视磁盘与杀毒软件而定），**之后每次启动直接复用缓存，约 1 秒内出现启动闪屏**。 |
 | `MicroPilot-CacheCleaner.exe` | **便携版缓存清理工具**（约 70 KB，同时收录在仓库 [`tools/`](tools/)）。一键清除 `%LOCALAPPDATA%\MicroPilotPortable` 缓存，也可使用 `tools/clear-portable-cache.cmd`。 |
 
 > 两个主产物均自带 Electron 运行时、便携 Python 3.13.14、esptool 4.8.1 以及模拟器、语法检查脚本与 MCP stdio 桥接脚本，**无需任何前置环境**。
 >
 > 安装包未做商业代码签名，首次运行时 Windows SmartScreen 可能提示「已保护你的电脑」，点击「更多信息 → 仍要运行」即可。
 >
-> 2.1.0 Beta 为**预发布版本**（prerelease），包含仍在演进的插件系统；稳定版可继续使用 [v1.1.0](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.1.0)。
+> 2.2.0 Beta 为**预发布版本**（prerelease），包含仍在演进的插件系统；稳定版可继续使用 [v1.1.0](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.1.0)。
 >
 > 早期版本（`v1.0.0`、`v1.1.0`、`v2.0.0-beta`）的源码已归档到 [`history/`](history/README.md)，对应安装包可在 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) 中下载。
 
 **系统要求**：Windows 10 / 11（x64）。macOS 与 Linux 需从源码运行（见下文）。
 
-## 2.1.0 Beta 更新内容
+## 2.2.0 Beta 更新内容
+
+> ⚠️ **插件系统破坏性更新预告**：插件系统目前处于 beta 阶段，后续版本将对插件清单、权限模型、宿主 API、包格式与沙箱实现进行**大规模破坏性更新**，旧插件可能需要改造或重新安装。详见 [`docs/PLUGIN_RULES.md`](docs/PLUGIN_RULES.md) 与 [`docs/PLUGINS.md`](docs/PLUGINS.md)。
+
+- **去除界面「AI 味」**：调研社区对 AI 生成界面的总结并逐项整改（完整对照见 [`docs/UI_AUDIT.md`](docs/UI_AUDIT.md)）——中性灰主题与单一低饱和强调色，移除全部渐变、发光、毛玻璃与装饰性动画（脉冲 / 流光 / 上浮），统一 3–6px 圆角；不再打包 Inter 字体，改用系统字体栈；重写启动闪屏；精简欢迎页文案；日志去掉 `▶ ✔ ✖ ⏹` 表情符号；布局与全部功能保持不变。
+- **插件自带 UI 组件库**：`micropilot.ui.kit` 提供与宿主风格一致的组件（`Button`、`IconButton`、`Input`、`Textarea`、`Select`、`Checkbox`、`Field`、`Form`、`Panel`、`Section`、`Toolbar`、`List`、`Table`、`Tabs`、`Dialog`、`Menu`、`Badge`、`KV`、`Empty`、`Spinner`、`Glyph` 与 React Hooks），无需自带 CSS；新增 `ui.registerSidebarPanel`（侧栏面板 + 活动栏按钮）、`ui.registerWelcome`（自定义欢迎页）、`ui.addBodyClass`；新增 `filesystem` 权限（`micropilot.fsx` 本地文件与 `micropilot.workspace` 宿主动作）；`commands.execute/list`；示例插件新增使用组件库的「示例面板」。
+- **Thonny 文件逻辑（系统自带插件 `system-thonny`）**：在「设置 → 外观 → 文件逻辑」中切换 `当前布局（MicroPilot）` 与 `Thonny 风格`。Thonny 风格下隐藏资源管理器与全局搜索，左侧显示系统插件提供的「此电脑」文件树（用户目录、桌面、文档、下载与全部磁盘，按需展开、直接打开本地文件，不依赖项目文件夹），无打开文件时显示 Thonny 风格欢迎页与最近文件；运行前自动保存当前文件；系统插件不可卸载、不参与修复工具禁用与隔离，也可在命令面板搜索「切换文件逻辑」。
+- **其他**：版本号升级为 `2.2.0-beta`，功能清单扩展至 **68 项**，新功能测试扩展至 **21 步**；新增 [`docs/UI_AUDIT.md`](docs/UI_AUDIT.md)，更新插件文档与插件规则。
+
+<details>
+<summary>2.1.0 Beta 更新内容（已归档）</summary>
 
 > ⚠️ **插件系统破坏性更新预告**：插件系统目前处于 beta 阶段，后续版本将对插件清单、权限模型、宿主 API、包格式与沙箱实现进行**大规模破坏性更新**，旧插件可能需要改造或重新安装。详见 [`docs/PLUGIN_RULES.md`](docs/PLUGIN_RULES.md) 与 [`docs/PLUGINS.md`](docs/PLUGINS.md)。
 
@@ -89,101 +100,107 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 
 </details>
 
+</details>
+
 ## 功能特性
 
-应用内「帮助 → 功能清单」可查看同样的列表。
+应用内「帮助 → 功能清单」可查看同样的列表（共 68 项）。
 
 <details open>
-<summary><b>界面与体验（10）</b></summary>
+<summary><b>界面与体验（11）</b></summary>
 
 1. 启动闪屏与真实分阶段进度
-2. 现代化无边框窗口（自定义标题栏）
-3. 暗色 / 亮色双主题（可跟随系统）
-4. 强调色与界面缩放（`Ctrl+=` / `Ctrl+-` / `Ctrl+0`）
-5. 可拖拽面板尺寸（侧栏宽度、底部面板高度，自动记忆）
-6. 五视图活动栏（资源管理器、搜索、设备、片段、大纲）
-7. 信息丰富的状态栏（设备、编码、行尾、光标、缩进、问题数、任务进度）
-8. 欢迎页（连接模拟器、打开项目、新建项目、最近项目、模板）
-9. 统一通知（Toast）与危险操作确认弹窗
-10. 应用内功能清单与快捷键速查
+2. 现代化无边框窗口
+3. 暗色 / 亮色双主题
+4. 强调色与界面缩放
+5. 克制的界面设计
+6. 可拖拽面板尺寸
+7. 五视图活动栏
+8. 信息丰富的状态栏
+9. 欢迎页
+10. 统一通知与确认弹窗
+11. 应用内功能清单与快捷键速查
 
 </details>
 
-<details open>
-<summary><b>项目与文件（10）</b></summary>
+<details>
+<summary><b>项目与文件（12）</b></summary>
 
-11. 文件夹即项目（资源管理器按需懒加载目录树）
-12. 完整文件操作（新建文件/文件夹、重命名、删除到回收站、在资源管理器显示、复制路径）
-13. 标签页编辑（未保存圆点、关闭确认、切换保留撤销历史与视图状态）
-14. 保存 / 另存为 / 保存全部
-15. 重新打开已关闭标签（`Ctrl+Shift+T`，含未保存内容）
-16. 会话恢复（项目、打开的文件、活动标签）
-17. 最近项目（最多 10 个）
-18. 新建项目向导（LED 闪烁、传感器采集、Wi-Fi 联网、I2C 扫描仪模板）
-19. 拖拽打开文件
-20. 外部修改自动重载
+12. 文件夹即项目
+13. 完整文件操作
+14. 标签页编辑
+15. 保存 / 另存为 / 保存全部
+16. 重新打开已关闭标签
+17. 会话恢复
+18. 最近项目
+19. 新建项目向导
+20. 拖拽打开文件
+21. 外部修改自动重载
+22. Thonny 文件逻辑（系统插件）
+23. 一键切换文件逻辑
 
 </details>
 
-<details open>
+<details>
 <summary><b>编辑与智能（16）</b></summary>
 
-21. Monaco 代码编辑器（括号着色、折叠、多光标、查找替换、撤销重做）
-22. MicroPython 智能补全（20+ 模块、类成员、内置函数、关键字，带中文说明）
-23. 补全感知 import（别名与 `from … import` 符号解析）
-24. 函数签名提示
-25. 悬停 API 文档
-26. 代码片段补全（`fori`、`def`、`try`、`with`、`pinout` 等前缀展开）
-27. 可搜索代码片段库（25 条常用 MicroPython 片段）
-28. 实时语法检查（Python AST，波浪线标注）
-29. 问题面板（跨文件错误与警告，点击跳转）
-30. 大纲与转到符号（函数、类、顶层变量；`Ctrl+Shift+O`）
-31. 快速打开文件（`Ctrl+P` 模糊搜索）
-32. 全局命令面板（`Ctrl+Shift+P` / `F1`）
-33. 项目全文搜索（大小写、全词、正则，按文件分组，点击跳转）
-34. 转到行（`Ctrl+G`）与 LF / CRLF 行尾切换
-35. 编辑器选项（缩略图、自动换行、粘性滚动、字体大小、Tab 宽度）
-36. 自动保存（可配置延迟）
+24. Monaco 代码编辑器
+25. MicroPython 智能补全
+26. 补全感知 import
+27. 函数签名提示
+28. 悬停 API 文档
+29. 代码片段补全
+30. 可搜索代码片段库
+31. 实时语法检查
+32. 问题面板
+33. 大纲与转到符号
+34. 快速打开文件
+35. 全局命令面板
+36. 项目全文搜索
+37. 转到行与行尾切换
+38. 编辑器选项
+39. 自动保存
 
 </details>
 
-<details open>
+<details>
 <summary><b>设备与模拟器（13）</b></summary>
 
-37. 内置设备模拟器（无需开发板，文件系统持久化）
-38. 真实串口连接（Web Serial，自定义串口选择弹窗显示 VID/PID 与厂商）
-39. 分步连接进度（打开连接 → 进入 Raw REPL → 读取设备信息 → 读取文件 → 进入交互模式）
-40. Raw REPL 与 Raw-Paste（带流控的高速传输，不支持时自动回退标准 Raw REPL）
-41. 设备信息面板（固件、平台、芯片、主频、可用内存、Flash 使用）
-42. 设备文件管理器（运行、下载并打开、重命名、删除、新建目录）
-43. 上传当前文件（分块 Base64 传输、逐块进度、写入大小校验）
-44. 同步整个项目（按相对路径上传，显示总进度与当前文件，可取消）
-45. 备份设备文件（全部文件含二进制，保留目录结构，可取消）
-46. 一键运行脚本（`F5` 流式输出 stdout，显示传输/运行进度）
-47. 运行并保存为 `main.py`（`Ctrl+F5`，方便脱机自启动）
-48. 停止、中断与软复位（`Ctrl+F2` / 软复位按钮）
-49. 交互式 REPL 终端（xterm.js，清屏、中断、软复位）
+40. 内置设备模拟器
+41. 真实串口连接
+42. 分步连接进度
+43. Raw REPL 与 Raw-Paste
+44. 设备信息面板
+45. 设备文件管理器
+46. 上传当前文件
+47. 同步整个项目
+48. 备份设备文件
+49. 一键运行脚本
+50. 运行并保存为 main.py
+51. 停止、中断与软复位
+52. 交互式 REPL 终端
 
 </details>
 
-<details open>
-<summary><b>工具链与运行（15）</b></summary>
+<details>
+<summary><b>工具链与运行（16）</b></summary>
 
-50. 电脑端运行脚本（`Shift+F5`，使用内置 CPython 流式输出，可停止）
-51. 输出面板（时间戳与级别、自动滚动、清空、一键复制）
-52. 固件烧录向导（集成内置 esptool：固件、串口、芯片、波特率、整片擦除、进度与日志、可取消）
-53. mip 包管理器（常用包一键选择或自定义包名，安装日志与进度）
-54. 工具链自动检测（内置便携 Python 3.13 运行时与 esptool 4.8.1，无需安装任何环境；启动时自动检测并支持自定义 Python 路径）
-55. 设置中心（外观、编辑器、运行环境、设备、性能、MCP 服务、插件七组设置）
-56. 完整快捷键体系
-57. 重置模拟器（清空模拟器文件系统）
-58. 退出保护与单实例
-59. MCP 连接接口（本地 Streamable HTTP + stdio 桥接，16 个工具）
-60. MCP 配置导出与内置教程（mcp.json / mcp-stdio.json / 配置包，Cursor、Claude Desktop、VS Code 示例）
-61. 性能优化设置（性能模式、动画、语法检查延迟、外部修改检测间隔、状态栏指标、启动耗时）
-62. 插件系统（权限模型、界面元素与设置定制、文件夹 / zip / 链接安装）
-63. 插件权限与修复工具（静态安全扫描、沙箱、安全模式、一键修复与隔离）
-64. 便携版缓存清理工具（`MicroPilot-CacheCleaner.exe` 与脚本）
+53. 电脑端运行脚本
+54. 输出面板
+55. 固件烧录向导
+56. mip 包管理器
+57. 工具链自动检测
+58. 设置中心
+59. 完整快捷键体系
+60. 重置模拟器
+61. 退出保护与单实例
+62. MCP 连接接口
+63. MCP 配置导出与内置教程
+64. 性能优化设置
+65. 插件系统
+66. 插件权限与修复工具
+67. 插件 UI 组件库
+68. 便携版缓存清理工具
 
 </details>
 
@@ -228,7 +245,7 @@ npm run dev
 # 5. 端到端自动化测试（Playwright 驱动真实 Electron 窗口）
 npm run test:e2e
 
-# 6. 新功能测试（MCP / 性能 / 插件，19 步）
+# 6. 新功能测试（MCP / 性能 / 插件 / 系统插件，21 步）
 npm run test:features
 ```
 
@@ -262,8 +279,8 @@ npm run cleaner
   - `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`
   - `CSC_IDENTITY_AUTO_DISCOVERY=false`（跳过代码签名探测）
 - 更新内置运行时：下载 Windows embeddable 版 Python 解压到 `runtime/python/`，在 `python313._pth` 中追加 `Lib\site-packages` 与 `import site`，再执行 `pip install --target runtime/python/Lib/site-packages esptool==4.8.1` 安装 esptool。
-- 安装包支持静默安装与自定义目录：`MicroPilot-Setup-2.1.0-beta.exe /S /D=<安装目录>`；卸载：`"<安装目录>\Uninstall MicroPilot.exe" /S`。
-- 发布到 GitHub Releases：`GH_TOKEN=<token> npm run release:github -- --repo Asdqq12316/MicroPilot --tag v2.1.0-beta --name "MicroPilot 2.1.0 Beta" --body-file docs/release-notes-2.1.0-beta.md --prerelease --assets release/MicroPilot-Setup-2.1.0-beta.exe,release/MicroPilot-Portable-2.1.0-beta.exe,tools/MicroPilot-CacheCleaner.exe`（脚本支持 `--dry-run` 仅校验 Token、仓库与产物）。
+- 安装包支持静默安装与自定义目录：`MicroPilot-Setup-2.2.0-beta.exe /S /D=<安装目录>`；卸载：`"<安装目录>\Uninstall MicroPilot.exe" /S`。
+- 发布到 GitHub Releases：`GH_TOKEN=<token> npm run release:github -- --repo Asdqq12316/MicroPilot --tag v2.2.0-beta --name "MicroPilot 2.2.0 Beta" --body-file docs/release-notes-2.2.0-beta.md --prerelease --assets release/MicroPilot-Setup-2.2.0-beta.exe,release/MicroPilot-Portable-2.2.0-beta.exe,tools/MicroPilot-CacheCleaner.exe`（脚本支持 `--dry-run` 仅校验 Token、仓库与产物）。
 
 ## 快捷键
 
@@ -358,12 +375,12 @@ MP_E2E_EXE=release/win-unpacked/MicroPilot.exe MP_E2E_SHOTS=/tmp/mp-shots npm ru
 MP_E2E_EXE="C:/Users/<用户名>/AppData/Local/Programs/MicroPilot/MicroPilot.exe" MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
 
 # 测试便携版（首次启动会解压到本地缓存，后续启动直接复用）
-MP_E2E_EXE=release/MicroPilot-Portable-2.1.0-beta.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
+MP_E2E_EXE=release/MicroPilot-Portable-2.2.0-beta.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
 ```
 
-### 新功能测试（MCP / 性能 / 插件）
+### 新功能测试（MCP / 性能 / 插件 / 系统插件）
 
-`npm run test:features` 共 19 步，覆盖：MCP 握手与工具调用、编辑器与设备文件读写、运行代码、stdio 桥接、MCP 配置生成 / 导出 / 教程、MCP 启停与换端口、性能设置与状态栏指标、插件示例安装 / 命令 / 界面钩子（状态栏、样式、存储）/ 启停卸载、文件夹安装、权限裁剪与沙箱、静态扫描拦截高风险插件、修复工具（安全模式 / 清空存储 / 禁用全部）、本地 HTTP 服务上的 zip 链接安装，并检查渲染进程控制台无错误。
+`npm run test:features` 共 21 步，覆盖：MCP 握手与工具调用、编辑器与设备文件读写、运行代码、stdio 桥接、MCP 配置生成 / 导出 / 教程、MCP 启停与换端口、性能设置与状态栏指标、插件示例安装 / 命令 / 界面钩子（状态栏、样式、存储）/ 启停卸载、UI 组件库侧栏面板交互、文件夹安装、权限裁剪与沙箱、静态扫描拦截高风险插件、修复工具（安全模式 / 清空存储 / 禁用全部）、本地 HTTP 服务上的 zip 链接安装、系统插件 `system-thonny`（清单校验 / 不可卸载 / Thonny 模式切换 / 此电脑文件树 / 最近文件 / Thonny 欢迎页），并检查渲染进程控制台无错误。
 
 ```bash
 # 开发版

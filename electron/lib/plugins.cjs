@@ -9,8 +9,9 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { app, dialog, shell } = require('electron');
 
-const ALL_PERMISSIONS = ['commands', 'editor', 'ui', 'settings', 'storage', 'files', 'network', 'notifications', 'output'];
+const ALL_PERMISSIONS = ['commands', 'editor', 'ui', 'settings', 'storage', 'files', 'filesystem', 'network', 'notifications', 'output'];
 const LEGACY_PERMISSIONS = ['commands', 'editor', 'notifications', 'output'];
+const SYSTEM_THONNY_ID = 'system-thonny';
 const MAX_DOWNLOAD_BYTES = 30 * 1024 * 1024;
 const MAX_STORAGE_BYTES = 512 * 1024;
 
@@ -155,7 +156,7 @@ function readPlugin(dir) {
     return {
       id: fallbackId, name: fallbackId, version: '0.0.0', description: '', author: '', main: 'index.js',
       dir, source: '', error: 'plugin.json 解析失败：' + e.message, permissions: [], legacy: true, unknownPermissions: [],
-      apiVersion: '1', contributes: {}, styles: {}, security: { level: 'low', findings: [] }, storage: {}, broken: true,
+      apiVersion: '1', contributes: {}, styles: {}, security: { level: 'low', findings: [] }, storage: {}, broken: true, system: false,
     };
   }
   const id = String(manifest.id || fallbackId);
@@ -192,10 +193,12 @@ function readPlugin(dir) {
     storage: readStorage(id),
     error,
     broken: false,
+    system: !!manifest.system,
   };
 }
 
 function list() {
+  ensureSystem();
   ensureDir();
   const out = [];
   let entries = [];
@@ -205,8 +208,219 @@ function list() {
     const p = readPlugin(path.join(rootDir(), ent.name));
     if (p) out.push(p);
   }
-  out.sort((a, b) => a.name.localeCompare(b.name));
+  out.sort((a, b) => {
+    if (!!a.system !== !!b.system) return a.system ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Built-in system plugin: Thonny file logic (installed automatically, cannot be uninstalled)
+// ---------------------------------------------------------------------------
+const SYSTEM_THONNY_MANIFEST = {
+  id: SYSTEM_THONNY_ID,
+  name: 'Thonny 文件逻辑',
+  version: '2.2.0',
+  description: '系统自带插件：提供 Thonny 风格的文件逻辑——「此电脑」文件树、最近文件与 Thonny 欢迎页，可在 设置 → 外观 中切换。',
+  author: 'MicroPilot',
+  main: 'index.js',
+  apiVersion: '2',
+  system: true,
+  permissions: ['commands', 'editor', 'ui', 'settings', 'filesystem', 'notifications', 'output'],
+};
+
+const SYSTEM_THONNY_SOURCE = `// MicroPilot 系统插件：Thonny 文件逻辑（2.2）
+// 由 MicroPilot 自动安装，不可卸载。提供「此电脑」文件树、最近文件与 Thonny 欢迎页，
+// 并通过设置项 fileMode（micro / thonny）切换界面布局。
+module.exports = {
+  activate(micropilot) {
+    const K = micropilot.ui.kit;
+    const h = K.h;
+    const fsx = micropilot.fsx;
+    const ws = micropilot.workspace;
+    const useState = K.useState;
+    const useEffect = K.useEffect;
+    const useCallback = K.useCallback;
+
+    const basename = (p) => {
+      const s = String(p || '').replace(/\\\\/g, '/');
+      const i = s.lastIndexOf('/');
+      return i >= 0 ? s.slice(i + 1) || s : s;
+    };
+    const dirname = (p) => {
+      const s = String(p || '').replace(/\\\\/g, '/');
+      const i = s.lastIndexOf('/');
+      return i > 0 ? s.slice(0, i) : s;
+    };
+
+    // ---- 左侧「此电脑」文件树 ----
+    function FilesPanel() {
+      const [roots, setRoots] = useState([]);
+      const [expanded, setExpanded] = useState({});
+      const [children, setChildren] = useState({});
+      const [activeFile, setActiveFile] = useState('');
+      const [err, setErr] = useState('');
+
+      const loadRoots = useCallback(async () => {
+        try {
+          const r = await fsx.roots();
+          setRoots(Array.isArray(r) ? r : []);
+          setErr('');
+        } catch (e) {
+          setErr(String((e && e.message) || e));
+        }
+      }, []);
+      useEffect(() => { loadRoots(); }, [loadRoots]);
+      useEffect(() => {
+        const t = setInterval(() => {
+          try { setActiveFile(String(fsx.activeFile() || '')); } catch (e) { /* ignore */ }
+        }, 700);
+        return () => clearInterval(t);
+      }, []);
+
+      const toggle = async (node) => {
+        const p = node.path;
+        const open = !expanded[p];
+        setExpanded((prev) => Object.assign({}, prev, { [p]: open }));
+        if (open && !children[p]) {
+          try {
+            const list = await fsx.listDir(p);
+            setChildren((prev) => Object.assign({}, prev, { [p]: list || [] }));
+          } catch (e) {
+            setChildren((prev) => Object.assign({}, prev, { [p]: [] }));
+          }
+        }
+      };
+      const refresh = async () => {
+        const open = Object.keys(expanded).filter((k) => expanded[k]);
+        const next = {};
+        for (const p of open) {
+          try { next[p] = await fsx.listDir(p); } catch (e) { next[p] = []; }
+        }
+        setChildren(next);
+        await loadRoots();
+      };
+      const openFile = async (node) => {
+        try { await fsx.openFile(node.path); } catch (e) { micropilot.notify.error(String((e && e.message) || e)); }
+      };
+
+      const renderNode = (node, depth) => {
+        const open = !!expanded[node.path];
+        const isDir = node.isDir !== false;
+        const kids = children[node.path] || [];
+        const pad = 6 + depth * 13;
+        const rowCls = 'tf-row' + (node.path === activeFile ? ' active' : '');
+        return h('div', { key: node.path },
+          h('div', {
+            className: rowCls,
+            style: { paddingLeft: pad },
+            onClick: () => (isDir ? toggle(node) : openFile(node)),
+            title: node.path,
+          },
+            h('span', { className: 'tf-chev' }, isDir ? h(K.Glyph, { name: open ? 'chevronDown' : 'chevronRight', size: 12 }) : null),
+            h('span', { className: 'tf-ic' + (isDir ? ' dir' : '') }, h(K.Glyph, { name: isDir ? (open ? 'folderOpen' : 'folder') : 'code', size: 14 })),
+            h('span', { className: 'tf-name' }, node.name)),
+          isDir && open ? h('div', null,
+            kids.length
+              ? kids.map((c) => renderNode(c, depth + 1))
+              : h('div', { className: 'tf-note', style: { paddingLeft: pad + 20 } }, '空文件夹')) : null);
+      };
+
+      return h('div', { className: 'tf-panel' },
+        h('div', { className: 'tf-head' },
+          h('b', null, '此电脑'),
+          h('span', { className: 'grow' }),
+          h('button', { className: 'icon-btn sm', title: '打开文件…', onClick: () => ws.openFileDialog() }, h(K.Glyph, { name: 'file', size: 13 })),
+          h('button', { className: 'icon-btn sm', title: '新建文件', onClick: () => ws.newUntitled() }, h(K.Glyph, { name: 'plus', size: 13 })),
+          h('button', { className: 'icon-btn sm', title: '刷新', onClick: refresh }, h(K.Glyph, { name: 'refresh', size: 13 }))),
+        err ? h('div', { className: 'tf-note' }, '读取失败：' + err) : null,
+        h('div', { className: 'tf-tree' }, roots.map((r) => renderNode(Object.assign({ isDir: true }, r), 0))),
+        h('div', { className: 'tf-note' }, 'Thonny 文件逻辑：直接打开本地文件，不需要项目文件夹；运行前会自动保存当前文件。'));
+    }
+
+    // ---- Thonny 风格欢迎页 ----
+    function ThonnyWelcome() {
+      const [recent, setRecent] = useState([]);
+      const load = () => {
+        try {
+          const list = micropilot.settings.get('recentFiles', []);
+          setRecent(Array.isArray(list) ? list : []);
+        } catch (e) { setRecent([]); }
+      };
+      useEffect(() => {
+        load();
+        const off = micropilot.settings.onChange(load);
+        return () => { if (typeof off === 'function') off(); };
+      }, []);
+      const openRecent = async (p) => {
+        try { await fsx.openFile(p); } catch (e) { micropilot.notify.error(String((e && e.message) || e)); }
+      };
+      return h('div', { className: 'tw-wrap' },
+        h('div', { className: 'tw-inner' },
+          h('div', { className: 'tw-head' },
+            h('h1', null, 'MicroPilot · Thonny 文件模式'),
+            h('p', null, '直接打开与编辑本地文件，不依赖项目文件夹。左侧「此电脑」可浏览磁盘与常用文件夹；运行前会自动保存当前文件。')),
+          h('div', { className: 'tw-actions' },
+            h(K.Button, { variant: 'primary', size: 'sm', icon: 'file', onClick: () => ws.openFileDialog() }, '打开文件…'),
+            h(K.Button, { size: 'sm', icon: 'plus', onClick: () => ws.newUntitled() }, '新建文件'),
+            h(K.Button, { size: 'sm', icon: 'save', onClick: () => ws.saveActive() }, '保存当前文件'),
+            h(K.Button, { size: 'sm', icon: 'cpu', onClick: () => ws.connectSim() }, '连接内置模拟器')),
+          h('div', { className: 'tw-recent' },
+            h('div', { className: 'tw-recent-head' }, '最近文件'),
+            recent.length
+              ? recent.slice(0, 12).map((r) => h('button', {
+                key: r.path, className: 'tw-recent-row', title: r.path, onClick: () => openRecent(r.path),
+              },
+                h(K.Glyph, { name: 'code', size: 14 }),
+                h('span', { className: 'tf-name' }, r.name || basename(r.path)),
+                h('small', null, dirname(r.path))))
+              : h('div', { className: 'tf-note' }, '还没有最近打开的文件。点击「打开文件…」或从左侧「此电脑」选择文件。')),
+          h('div', { className: 'tw-note' }, '可在「设置 → 外观 → 文件逻辑」切回 MicroPilot 布局。Thonny 文件模式下资源管理器与全局搜索被隐藏，文件树以「此电脑」方式展示。')));
+    }
+
+    micropilot.ui.registerSidebarPanel({
+      id: 'thonny-files', title: '此电脑', icon: 'monitor', mode: 'thonny', order: 1,
+      render: () => h(FilesPanel),
+    });
+    micropilot.ui.registerWelcome({ id: 'thonny-welcome', mode: 'thonny', render: () => h(ThonnyWelcome) });
+
+    const bodyClass = micropilot.ui.addBodyClass('mp-thonny-mode');
+    const syncMode = () => {
+      bodyClass.set(micropilot.settings.get('fileMode', 'micro') === 'thonny');
+    };
+    syncMode();
+    const offSettings = micropilot.settings.onChange(syncMode);
+
+    micropilot.commands.register('toggle-file-mode', '切换文件逻辑（MicroPilot / Thonny）', async () => {
+      const cur = micropilot.settings.get('fileMode', 'micro');
+      const next = cur === 'thonny' ? 'micro' : 'thonny';
+      await micropilot.settings.set('fileMode', next);
+      micropilot.notify.info(next === 'thonny' ? '已切换到 Thonny 文件逻辑' : '已切换到 MicroPilot 布局');
+    });
+
+    micropilot.registerCleanup(() => {
+      if (typeof offSettings === 'function') offSettings();
+      bodyClass.dispose();
+    });
+  },
+};
+`;
+
+function ensureSystem() {
+  try {
+    const dir = path.join(rootDir(), SYSTEM_THONNY_ID);
+    fs.mkdirSync(dir, { recursive: true });
+    const manifestText = JSON.stringify(SYSTEM_THONNY_MANIFEST, null, 2);
+    const manifestPath = path.join(dir, 'plugin.json');
+    if (!fs.existsSync(manifestPath) || fs.readFileSync(manifestPath, 'utf8') !== manifestText) {
+      fs.writeFileSync(manifestPath, manifestText, 'utf8');
+    }
+    const mainPath = path.join(dir, 'index.js');
+    if (!fs.existsSync(mainPath) || fs.readFileSync(mainPath, 'utf8') !== SYSTEM_THONNY_SOURCE) {
+      fs.writeFileSync(mainPath, SYSTEM_THONNY_SOURCE, 'utf8');
+    }
+  } catch (e) { /* ignore system plugin write errors */ }
 }
 
 // ---------------------------------------------------------------------------
@@ -215,8 +429,8 @@ function list() {
 const SAMPLE_MANIFEST = {
   id: 'hello-plugin',
   name: '示例插件 · 代码工具',
-  version: '2.0.0',
-  description: '演示 2.1 插件能力：插入文件头注释、统计代码行数、插入 LED 模板、状态栏快捷入口与界面样式定制。',
+  version: '2.2.0',
+  description: '演示 2.2 插件能力：插入文件头注释、统计代码行数、插入 LED 模板、状态栏入口，以及使用内置 UI 组件库注册「示例面板」。',
   author: 'MicroPilot',
   main: 'index.js',
   apiVersion: '2',
@@ -224,11 +438,15 @@ const SAMPLE_MANIFEST = {
   styles: ['style.css'],
 };
 
-const SAMPLE_SOURCE = `// MicroPilot 示例插件（2.1 插件规范）
+const SAMPLE_SOURCE = `// MicroPilot 示例插件（2.2 插件规范）
 // 命令可在命令面板（Ctrl+Shift+P）的「插件」分类或「工具」菜单中使用。
+// 插件自带 UI 组件库：micropilot.ui.kit（按钮、输入框、列表、表格、标签页、对话框等），
+// 并可通过 micropilot.ui.registerSidebarPanel 注册侧栏面板。
 module.exports = {
   activate(micropilot) {
     const today = () => new Date().toISOString().slice(0, 10);
+    const K = micropilot.ui.kit;
+    const h = K.h;
 
     // 1) 在编辑器插入文件头注释
     micropilot.commands.register('insert-header', '插入 MicroPython 文件头注释', () => {
@@ -265,7 +483,7 @@ module.exports = {
         if (!statusItem) {
           statusItem = micropilot.ui.addStatusBarItem({
             id: 'hello-fancy',
-            text: '✨ 示例插件已开启',
+            text: '示例插件已开启',
             tooltip: '点击关闭示例插件界面增强',
             command: 'toggle-fancy',
           });
@@ -282,6 +500,54 @@ module.exports = {
       micropilot.notify.success(fancy ? '已开启示例插件界面增强' : '已关闭示例插件界面增强');
     });
     syncStatus();
+
+    // 5) 使用内置 UI 组件库注册侧栏「示例面板」
+    function SamplePanel() {
+      const [name, setName] = K.useState('main.py');
+      const [tab, setTab] = K.useState('list');
+      const [checked, setChecked] = K.useState(true);
+      const [count, setCount] = K.useState(0);
+      const [dlg, setDlg] = K.useState(false);
+      const items = [
+        { id: 'a', title: '示例条目 A', subtitle: 'List 组件 · 点击计数', icon: 'code', onClick: () => setCount((c) => c + 1) },
+        { id: 'b', title: '示例条目 B', subtitle: '由 micropilot.ui.kit 渲染', icon: 'folder' },
+      ];
+      return h('div', { className: 'pk-root' },
+        h(K.Panel, { title: '示例插件面板', subtitle: 'micropilot.ui.kit' },
+          h(K.Toolbar, null,
+            h(K.Button, { variant: 'primary', size: 'sm', icon: 'play', onClick: () => setCount((c) => c + 1) }, '计数 ' + count),
+            h(K.Button, { size: 'sm', icon: 'settings', onClick: () => setDlg(true) }, '打开对话框')),
+          h(K.Section, { title: '表单' },
+            h(K.Field, { label: '文件名称', hint: 'Input 组件' },
+              h(K.Input, { value: name, onChange: (e) => setName(e.target.value), mono: true })),
+            h(K.Field, { label: '模板' },
+              h(K.Select, { options: [{ value: 'a', label: '选项 A' }, { value: 'b', label: '选项 B' }], defaultValue: 'a' })),
+            h(K.Checkbox, { label: '启用示例选项', checked: checked, onChange: setChecked }),
+            h(K.Text, { muted: true }, '当前输入：' + name + (checked ? '（已启用）' : ''))),
+          h(K.Tabs, {
+            active: tab,
+            onChange: setTab,
+            tabs: [
+              { id: 'list', title: '列表', render: () => h(K.List, { items: items }) },
+              { id: 'table', title: '表格', render: () => h(K.Table, { columns: [{ key: 'k', title: '键' }, { key: 'v', title: '值', mono: true }], rows: [{ id: 1, k: '版本', v: '2.2.0' }, { id: 2, k: 'API', v: 'micropilot 2.2' }] }) },
+              { id: 'kv', title: '详情', render: () => h(K.KV, { items: [{ k: '插件', v: 'hello-plugin' }, { k: '状态', v: checked ? '已启用' : '已停用' }] }) },
+            ],
+          }),
+          h(K.Toolbar, null,
+            h(K.Badge, { color: 'accent' }, 'UI 组件库'),
+            h(K.Badge, null, '示例'),
+            h(K.Badge, { color: 'green' }, '2.2')),
+          dlg ? h(K.Dialog, {
+            title: '示例对话框',
+            onClose: () => setDlg(false),
+            footer: [
+              h(K.Button, { key: 'c', size: 'sm', onClick: () => setDlg(false) }, '关闭'),
+              h(K.Button, { key: 'o', size: 'sm', variant: 'primary', onClick: () => setDlg(false) }, '确定'),
+            ],
+          }, h(K.Text, null, '这是使用 micropilot.ui.kit.Dialog 渲染的对话框。')) : null));
+    }
+    micropilot.ui.registerSidebarPanel({ id: 'hello-panel', title: '示例面板', icon: 'puzzle', order: 50, render: () => h(SamplePanel) });
+
     micropilot.registerCleanup(() => {
       if (statusItem) statusItem.dispose();
       if (style) style.dispose();
@@ -323,6 +589,7 @@ function installPath(srcDir) {
   const probe = readPlugin(src);
   if (!probe) throw new Error('所选文件夹不是有效的插件（缺少 plugin.json）');
   if (probe.error) throw new Error('插件无效：' + probe.error);
+  if (probe.system || /^system-/i.test(probe.id)) throw new Error('不能安装系统插件（ID 以 system- 开头为内置保留）');
   const id = safeId(probe.id);
   const dst = path.join(ensureDir(), id);
   if (path.resolve(dst) === path.resolve(src)) return readPlugin(dst);
@@ -511,6 +778,7 @@ async function installUrl(inputUrl) {
 
 function uninstall(id) {
   const sid = safeId(id);
+  if (sid === SYSTEM_THONNY_ID || /^system-/i.test(sid)) throw new Error('系统插件不可卸载');
   const dir = path.join(rootDir(), sid);
   const rel = path.relative(rootDir(), dir);
   if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('插件路径不合法');
@@ -544,6 +812,7 @@ function repair() {
   const quarantined = [];
   let clearedStorage = 0;
   for (const p of entries) {
+    if (p.system) continue; // 系统插件不参与禁用与隔离
     const sid = safeId(p.id);
     disabled.push(sid);
     if (p.broken || p.error) {
@@ -589,8 +858,8 @@ async function httpGet(url) {
 }
 
 module.exports = {
-  ALL_PERMISSIONS, LEGACY_PERMISSIONS,
-  rootDir, dataDir, quarantineDir, logFile, ensureDir,
+  ALL_PERMISSIONS, LEGACY_PERMISSIONS, SYSTEM_THONNY_ID,
+  rootDir, dataDir, quarantineDir, logFile, ensureDir, ensureSystem,
   list, readPlugin, scanSource,
   installSample, installPath, installFromDialog, installZip, installFileDialog, installUrl,
   uninstall, openDir, openDataDir,

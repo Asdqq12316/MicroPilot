@@ -4,7 +4,7 @@ import {
   Upload, HardDriveDownload, Package, Flame, Settings, Search, ListTree, LayoutGrid, Terminal, Keyboard, Info,
   Command, FileText, FolderSync, FileUp, Sun, Moon, Eye, WrapText, ZoomIn, ZoomOut, Bug, Wrench, AlertCircle,
   PanelLeft, PanelBottom, Pencil, Trash2, Copy, ExternalLink, FileCode2, Code2, Eraser, History, Monitor, Box,
-  ArrowDown, Sparkles, Files, Replace, Hash, Power, FolderTree, FileSearch, ChevronRight, Puzzle,
+  ArrowDown, Sparkles, Files, Replace, Hash, Power, FolderTree, FileSearch, ChevronRight, Puzzle, BookOpen,
 } from 'lucide-react';
 import { DeviceService, INITIAL_STATE } from './device/DeviceService';
 import { bytesToBase64 } from './device/transport';
@@ -12,6 +12,7 @@ import { parseSymbols } from './lib/pythonSymbols';
 import { basename, dirname, joinLocal, formatBytes, nowTime } from './lib/format';
 import { toModelUri } from './lib/monacoUtil';
 import { loadPlugins } from './lib/plugins';
+import { pluginKit, PluginErrorBoundary } from './lib/pluginKit';
 import { FEATURE_COUNT } from './data/features';
 import TitleBar from './components/TitleBar';
 import ActivityBar from './components/ActivityBar';
@@ -33,6 +34,11 @@ import { ConfirmModal, PromptModal, UnsavedModal, NewProjectModal, ExitConfirmMo
 import { FlashModal, MipModal, HelpModal, SerialPickerModal } from './components/ToolModals';
 
 const SIDE_TITLES = { explorer: '资源管理器', search: '搜索', device: '设备与模拟器', snippets: '代码片段', outline: '大纲' };
+const PANEL_ICONS = {
+  monitor: Monitor, folder: FolderOpen, files: Files, puzzle: Puzzle, cpu: Cpu, terminal: Terminal,
+  search: Search, settings: Settings, file: FileText, code: Code2, list: ListTree, grid: LayoutGrid,
+  drive: HardDriveDownload, info: Info, package: Package, wrench: Wrench, book: BookOpen,
+};
 
 function readLayout() {
   try { return JSON.parse(localStorage.getItem('micropilot.layout.v1') || '{}') || {}; } catch (e) { return {}; }
@@ -78,6 +84,8 @@ export default function App() {
   const [plugins, setPlugins] = useState([]);
   const [pluginStatusItems, setPluginStatusItems] = useState([]);
   const [pluginMenuItems, setPluginMenuItems] = useState([]);
+  const [pluginPanels, setPluginPanels] = useState([]);
+  const [pluginWelcome, setPluginWelcome] = useState(null);
 
   // ---- refs (latest values for async callbacks / global listeners)
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
@@ -257,15 +265,21 @@ export default function App() {
     };
 
     const api = {
-      version: '2.1',
+      version: '2.2',
       pluginId: id,
-      plugin: { id, name: plugin.name, version: plugin.version, dir: plugin.dir, apiVersion: plugin.apiVersion },
+      plugin: { id, name: plugin.name, version: plugin.version, dir: plugin.dir, apiVersion: plugin.apiVersion, system: !!plugin.system },
       commands: {
         register: (cmdId, title, run) => {
           const h = ctx.register(cmdId, title, run);
           addDisp(() => { try { h && h.dispose && h.dispose(); } catch (e) { /* ignore */ } });
           return h;
         },
+        execute: (cmd) => {
+          const c = pluginCmdsRef.current.find((x) => x.pluginId === id && (x.cmdId === cmd || x.title === cmd));
+          if (!c) return false;
+          try { c.run(); return true; } catch (e) { log('error', '命令执行失败：' + String((e && e.message) || e)); return false; }
+        },
+        list: () => pluginCmdsRef.current.filter((x) => x.pluginId === id).map((x) => ({ id: x.cmdId, title: x.title })),
       },
       output: {
         log: (t) => log('info', t),
@@ -317,7 +331,51 @@ export default function App() {
         return { dispose };
       };
       api.ui = {
+        kit: pluginKit,
         addStyle,
+        registerSidebarPanel: (opts = {}) => {
+          const o = opts || {};
+          const pid = String(o.id || ('panel-' + (++pluginUiSeqRef.current)));
+          const key = `plugin:${pid}`;
+          const makeRender = () => {
+            if (typeof o.render === 'function') return o.render;
+            if (typeof o.component === 'function') return () => React.createElement(o.component);
+            return () => null;
+          };
+          const panel = {
+            key, id: key, panelId: pid, pluginId: id,
+            title: String(o.title || pid),
+            icon: String(o.icon || 'puzzle'),
+            order: Number(o.order) || 100,
+            mode: o.mode === 'thonny' || o.mode === 'micro' ? o.mode : '',
+            render: makeRender(),
+          };
+          setPluginPanels((prev) => [...prev.filter((x) => x.key !== key), panel].sort((a, b) => (a.order || 100) - (b.order || 100)));
+          const dispose = () => setPluginPanels((prev) => prev.filter((x) => x.key !== key));
+          addDisp(dispose);
+          return {
+            dispose,
+            update: (patch) => setPluginPanels((prev) => prev.map((x) => (x.key === key ? { ...x, ...(patch || {}) } : x))),
+          };
+        },
+        registerWelcome: (opts = {}) => {
+          const o = opts || {};
+          const key = `welcome:${id}:${o.id || (++pluginUiSeqRef.current)}`;
+          const render = typeof o.render === 'function' ? o.render : (typeof o.component === 'function' ? () => React.createElement(o.component) : () => null);
+          const item = { key, pluginId: id, mode: o.mode === 'thonny' || o.mode === 'micro' ? o.mode : '', render };
+          setPluginWelcome(item);
+          const dispose = () => setPluginWelcome((prev) => (prev && prev.key === key ? null : prev));
+          addDisp(dispose);
+          return { dispose };
+        },
+        addBodyClass: (name) => {
+          const cls = String(name || '').replace(/[^a-zA-Z0-9_-]/g, '');
+          let on = false;
+          const apply = () => { try { if (cls && document.body) document.body.classList.toggle(cls, on); } catch (e) { /* ignore */ } };
+          const dispose = () => { on = false; apply(); };
+          addDisp(dispose);
+          return { set: (v) => { on = !!v; apply(); }, dispose };
+        },
         addStyleFile: (name) => {
           const css = plugin.styles && plugin.styles[name];
           if (css == null) { addToast('warn', `插件 ${plugin.name} 缺少样式文件 ${name}`); return { dispose: () => {} }; }
@@ -444,6 +502,40 @@ export default function App() {
       };
     }
 
+    if (has('filesystem')) {
+      api.fsx = {
+        roots: async () => window.api.fs.roots(),
+        listDir: async (p) => window.api.fs.listDir(String(p || '')),
+        stat: async (p) => window.api.fs.stat(String(p || '')),
+        readFile: async (p) => (await window.api.fs.readFile(String(p || ''))).content,
+        writeFile: async (p, content) => window.api.fs.writeFile(String(p || ''), String(content == null ? '' : content)),
+        createFile: async (p, content) => window.api.fs.createFile(String(p || ''), content == null ? '' : String(content)),
+        createDir: async (p) => window.api.fs.createDir(String(p || '')),
+        rename: async (a, b) => window.api.fs.rename(String(a || ''), String(b || '')),
+        trash: async (p) => window.api.fs.trash(String(p || '')),
+        reveal: async (p) => window.api.fs.reveal(String(p || '')),
+        openFile: async (p) => { const tid = await openPath(String(p || '')); return !!tid; },
+        activeFile: () => { const tab = currentTab(); return tab && tab.kind === 'file' && tab.path ? tab.path : ''; },
+        recentFiles: () => ((settingsRef.current && settingsRef.current.recentFiles) || []).slice(),
+      };
+      api.workspace = {
+        openFileDialog: () => openFileDialog(),
+        openFolderDialog: () => openFolderDialog(),
+        openProject: (p) => openProject(String(p || '')),
+        openPath: (p) => openPath(String(p || '')),
+        newUntitled: () => newUntitled(),
+        saveActive: () => saveActive(),
+        newProject: () => setModal({ type: 'newProject' }),
+        connectSim: () => connectSim(),
+        getFileMode: () => ((settingsRef.current && settingsRef.current.fileMode) === 'thonny' ? 'thonny' : 'micro'),
+        setFileMode: async (mode) => updateSettings({ fileMode: mode === 'thonny' ? 'thonny' : 'micro' }),
+        showPanel: (panelId) => {
+          const key = String(panelId || '').startsWith('plugin:') ? String(panelId) : `plugin:${panelId}`;
+          setActivity(key); setSidebarVisible(true);
+        },
+      };
+    }
+
     if (has('network')) {
       api.net = {
         getText: async (url) => { const r = await window.api.plugins.httpGet(String(url)); return r.text; },
@@ -462,6 +554,8 @@ export default function App() {
     pluginCleanupRef.current = null;
     setPluginStatusItems([]);
     setPluginMenuItems([]);
+    setPluginPanels([]);
+    setPluginWelcome(null);
     pluginSettingsListenersRef.current.clear();
     try {
       const res = await loadPlugins({ disabled, safeMode, makeApi: (f, ctx) => makePluginApi(f, ctx) });
@@ -480,6 +574,7 @@ export default function App() {
     const next = enabled ? cur.filter((x) => x !== id) : [...new Set([...cur, id])];
     const patch = { pluginsDisabled: next };
     if (enabled && settingsRef.current && settingsRef.current.pluginsSafeMode) patch.pluginsSafeMode = false;
+    if (id === 'system-thonny' && !enabled && settingsRef.current && settingsRef.current.fileMode === 'thonny') patch.fileMode = 'micro';
     await updateSettings(patch);
     await reloadPlugins(next);
     addToast('success', enabled ? '已启用插件，命令已加入命令面板' : '已禁用插件');
@@ -596,7 +691,7 @@ export default function App() {
     }
     setPanelVisible(true); setPanelTab('output');
     const streamKey = 'mcp-' + Date.now();
-    addLog('cmd', `▶ [MCP] 在设备上运行 ${name}`);
+    addLog('cmd', `> [MCP] 在设备上运行 ${name}`);
     const runObj = { kind: 'device', startedAt: Date.now(), name };
     runningRef.current = runObj; setRunning(runObj);
     let stdout = '';
@@ -624,11 +719,11 @@ export default function App() {
       if (timedOut) stderr = (stderr ? stderr + '\n' : '') + '[运行超时，已发送中断]';
       if (stderr) appendStream(streamKey, 'stderr', stderr);
       const interrupted = /KeyboardInterrupt|UserInterrupt/.test(stderr);
-      addLog(timedOut || interrupted ? 'warn' : 'success', timedOut ? `⏹ ${name} 运行超时，已中断` : interrupted ? `⏹ ${name} 已被中断` : `✔ ${name} 执行结束（MCP）`);
+      addLog(timedOut || interrupted ? 'warn' : 'success', timedOut ? `[停止] ${name} 运行超时，已中断` : interrupted ? `[停止] ${name} 已被中断` : `[完成] ${name} 执行结束（MCP）`);
       return { ok: !timedOut && !interrupted && !stderr.trim(), stdout, stderr, timed_out: timedOut, interrupted, auto_connected: autoConnected };
     } catch (e) {
       if (timer) clearTimeout(timer);
-      addLog('error', `✖ [MCP] 运行失败：${e.message}`);
+      addLog('error', `[错误] [MCP] 运行失败：${e.message}`);
       throw e;
     } finally {
       runningRef.current = null;
@@ -702,6 +797,17 @@ export default function App() {
     setCursor({ line: 1, col: 1 });
   }
 
+  async function recordRecentFile(path) {
+    if (!path) return;
+    try {
+      const list = await window.api.app.addRecentFile(path);
+      if (Array.isArray(list)) {
+        setSettings((s) => (s ? { ...s, recentFiles: list } : s));
+        if (settingsRef.current) settingsRef.current = { ...settingsRef.current, recentFiles: list };
+      }
+    } catch (e) { /* ignore */ }
+  }
+
   async function openPath(path, opts = {}) {
     if (!path) return null;
     const existing = tabsRef.current.find((t) => t.path === path);
@@ -718,6 +824,7 @@ export default function App() {
     setActiveTabId(id);
     setCursor({ line: 1, col: 1 });
     if (opts.line) requestReveal(id, opts.line, opts.column || 1);
+    recordRecentFile(path);
     return id;
   }
 
@@ -837,12 +944,14 @@ export default function App() {
         const res = await window.api.fs.writeFile(dest, tab.content, tab.eol);
         patchTab(id, { kind: 'file', path: dest, name: basename(dest), savedContent: tab.content, dirty: false, mtime: res.mtime });
         if (projectRef.current) setTreeToken((x) => x + 1);
+        recordRecentFile(dest);
         addToast('success', `已保存 ${basename(dest)}`);
         runCheck({ ...tab, kind: 'file', path: dest, name: basename(dest), savedContent: tab.content, dirty: false });
         return true;
       }
       const res = await window.api.fs.writeFile(tab.path, tab.content, tab.eol);
       patchTab(id, { savedContent: tab.content, dirty: false, mtime: res.mtime });
+      recordRecentFile(tab.path);
       if (!silent) addToast('success', `已保存 ${tab.name}`);
       runCheck({ ...tab, savedContent: tab.content, dirty: false });
       return true;
@@ -866,6 +975,7 @@ export default function App() {
       const res = await window.api.fs.writeFile(dest, tab.content, tab.eol);
       patchTab(tab.id, { kind: 'file', path: dest, name: basename(dest), savedContent: tab.content, dirty: false, mtime: res.mtime });
       if (projectRef.current) setTreeToken((x) => x + 1);
+      recordRecentFile(dest);
       addToast('success', `已另存为 ${basename(dest)}`);
     } catch (e) {
       addToast('error', '另存为失败：' + e.message);
@@ -1151,7 +1261,7 @@ export default function App() {
   function handlePyExit({ runId, code }) {
     const r = runningRef.current;
     if (!r || r.kind !== 'pc' || r.runId !== runId) return;
-    addLog(code === 0 ? 'success' : 'error', code === 0 ? '✔ 程序正常结束（退出码 0）' : `✖ 程序结束，退出码 ${code}`);
+    addLog(code === 0 ? 'success' : 'error', code === 0 ? '[完成] 程序正常结束（退出码 0）' : `[错误] 程序结束，退出码 ${code}`);
     setProgresses((prev) => { const n = { ...prev }; delete n.pcrun; return n; });
     runningRef.current = null;
     setRunning(null);
@@ -1166,7 +1276,7 @@ export default function App() {
     }
     setPanelVisible(true); setPanelTab('output');
     const streamKey = key || ('dev-' + Date.now());
-    addLog('cmd', `▶ 在设备上运行 ${name}${saveAsMain ? '（并保存为 /main.py）' : ''}`);
+    addLog('cmd', `> 在设备上运行 ${name}${saveAsMain ? '（并保存为 /main.py）' : ''}`);
     const runObj = { kind: 'device', startedAt: Date.now(), name };
     runningRef.current = runObj;
     setRunning(runObj);
@@ -1189,11 +1299,11 @@ export default function App() {
       });
       if (res && res.stderr) appendStream(streamKey, 'stderr', res.stderr);
       const interrupted = res && res.stderr && /KeyboardInterrupt|UserInterrupt/.test(res.stderr);
-      if (interrupted) addLog('warn', `⏹ ${name} 已被中断`);
-      else addLog('success', `✔ ${name} 执行结束`);
+      if (interrupted) addLog('warn', `[停止] ${name} 已被中断`);
+      else addLog('success', `[完成] ${name} 执行结束`);
     } catch (e) {
       const msg = (e && e.message) || String(e);
-      addLog('error', `✖ 运行失败：${msg}`);
+      addLog('error', `[错误] 运行失败：${msg}`);
       addToast('error', '运行失败：' + msg);
     } finally {
       runningRef.current = null;
@@ -1201,26 +1311,37 @@ export default function App() {
     }
   }
 
-  function runOnDevice(opts = {}) {
+  async function saveBeforeRunIfNeeded(tab) {
+    const s = settingsRef.current;
+    if (!s || s.fileMode !== 'thonny' || !tab || !tab.dirty) return true;
+    const ok = await saveTab(tab.id, { silent: true });
+    return !!ok;
+  }
+
+  async function runOnDevice(opts = {}) {
     const tab = currentTab();
     if (!tab) { addToast('warn', '没有打开的文件'); return; }
-    runCodeOnDevice(tab.content, tab.name, { saveAsMain: !!(opts && opts.saveAsMain), key: 'run-' + tab.id });
+    if (!(await saveBeforeRunIfNeeded(tab))) { addToast('warn', '文件未保存，已取消运行'); return; }
+    const latest = tabsRef.current.find((t) => t.id === tab.id) || tab;
+    runCodeOnDevice(latest.content, latest.name, { saveAsMain: !!(opts && opts.saveAsMain), key: 'run-' + latest.id });
   }
 
   async function runOnPc() {
     const tab = currentTab();
     if (!tab) { addToast('warn', '没有打开的文件'); return; }
+    if (!(await saveBeforeRunIfNeeded(tab))) { addToast('warn', '文件未保存，已取消运行'); return; }
+    const cur = tabsRef.current.find((t) => t.id === tab.id) || tab;
     if (runningRef.current) { addToast('warn', '已有任务正在运行，请先停止'); return; }
     setPanelVisible(true); setPanelTab('output');
     const runId = 'pc-' + Date.now();
-    const runObj = { kind: 'pc', runId, startedAt: Date.now(), name: tab.name };
+    const runObj = { kind: 'pc', runId, startedAt: Date.now(), name: cur.name };
     runningRef.current = runObj;
     setRunning(runObj);
-    addLog('cmd', `▶ 在电脑上运行 ${tab.name}`);
-    setProgresses((prev) => ({ ...prev, pcrun: { id: 'pcrun', label: '在电脑上运行', percent: null, detail: tab.name } }));
+    addLog('cmd', `> 在电脑上运行 ${cur.name}`);
+    setProgresses((prev) => ({ ...prev, pcrun: { id: 'pcrun', label: '在电脑上运行', percent: null, detail: cur.name } }));
     try {
-      const cwd = tab.kind === 'file' && tab.path ? dirname(tab.path) : (projectRef.current ? projectRef.current.path : undefined);
-      await window.api.py.run({ runId, code: tab.content, filePath: tab.kind === 'file' ? tab.path : undefined, cwd });
+      const cwd = cur.kind === 'file' && cur.path ? dirname(cur.path) : (projectRef.current ? projectRef.current.path : undefined);
+      await window.api.py.run({ runId, code: cur.content, filePath: cur.kind === 'file' ? cur.path : undefined, cwd });
     } catch (e) {
       addLog('error', '启动失败：' + e.message);
       setProgresses((prev) => { const n = { ...prev }; delete n.pcrun; return n; });
@@ -1953,10 +2074,10 @@ export default function App() {
     const root = document.documentElement;
     root.dataset.theme = resolvedTheme;
     const accents = {
-      blue: ['#4d8dff', '77,141,255', '#38bdf8'],
-      violet: ['#a78bfa', '167,139,250', '#818cf8'],
-      emerald: ['#34d399', '52,211,153', '#2dd4bf'],
-      amber: ['#fbbf24', '251,191,36', '#fb923c'],
+      blue: ['#4a7fb5', '74,127,181', '#4a7fb5'],
+      violet: ['#7c6fb0', '124,111,176', '#7c6fb0'],
+      emerald: ['#4f9d7a', '79,157,122', '#4f9d7a'],
+      amber: ['#b58a3c', '181,138,60', '#b58a3c'],
     };
     const a = accents[(settings && settings.accent) || 'blue'] || accents.blue;
     root.style.setProperty('--accent', a[0]);
@@ -1970,6 +2091,21 @@ export default function App() {
     if (!settings) return;
     document.documentElement.dataset.reducedMotion = (settings.animations === false || settings.perfMode) ? '1' : '0';
   }, [settings && settings.animations, settings && settings.perfMode]);
+
+  // file logic mode (provided by system plugin system-thonny): keep active view in sync
+  useEffect(() => {
+    if (!settings) return;
+    const mode = settings.fileMode === 'thonny' ? 'thonny' : 'micro';
+    if (mode === 'thonny') {
+      if (activity === 'explorer' || activity === 'search') {
+        const tp = pluginPanels.find((p) => p.mode === 'thonny');
+        if (tp) setActivity(tp.key);
+      }
+    } else if (String(activity).startsWith('plugin:')) {
+      const cur = pluginPanels.find((p) => p.key === activity);
+      if (cur && cur.mode === 'thonny') setActivity('explorer');
+    }
+  }, [settings && settings.fileMode, pluginPanels, activity]);
 
   // notify plugins about settings changes (micropilot.settings.onChange)
   useEffect(() => {
@@ -2258,6 +2394,12 @@ export default function App() {
     );
   }
 
+  const fileMode = settings.fileMode === 'thonny' ? 'thonny' : 'micro';
+  const visiblePanels = pluginPanels
+    .filter((p) => !p.mode || p.mode === fileMode)
+    .map((p) => ({ id: p.key, title: p.title, icon: PANEL_ICONS[p.icon] || Puzzle }));
+  const activePluginPanel = String(activity).startsWith('plugin:') ? pluginPanels.find((p) => p.key === activity) : null;
+
   const sidebarActions = activity === 'explorer' ? (
     <>
       <button className="icon-btn sm" title="新建文件" onClick={() => newFileIn(null)}><FilePlus2 size={14} /></button>
@@ -2315,9 +2457,22 @@ export default function App() {
     sidebarBody = <SnippetsPanel onInsert={insertSnippet} onCopy={copySnippet} />;
   } else if (activity === 'outline') {
     sidebarBody = <OutlinePanel outline={outline} hasActive={!!activeTab} onReveal={(line, col) => revealInEditor(line, col)} />;
+  } else if (activePluginPanel) {
+    sidebarBody = (
+      <PluginErrorBoundary key={activePluginPanel.key}>
+        <div className="plugin-panel-host">{activePluginPanel.render()}</div>
+      </PluginErrorBoundary>
+    );
   }
 
-  const welcome = (
+  const usePluginWelcome = !!(pluginWelcome && (!pluginWelcome.mode || pluginWelcome.mode === fileMode));
+  const welcome = usePluginWelcome ? (
+    <div className="plugin-welcome">
+      <div className="plugin-welcome-inner">
+        <PluginErrorBoundary key={pluginWelcome.key}>{pluginWelcome.render()}</PluginErrorBoundary>
+      </div>
+    </div>
+  ) : (
     <Welcome
       recentProjects={settings.recentProjects || []}
       toolchain={toolchain}
@@ -2422,8 +2577,9 @@ export default function App() {
           onHelp={() => setModal({ type: 'help', tab: 'features' })}
           onTogglePanel={togglePanel}
           panelVisible={panelVisible}
+          panels={visiblePanels}
         />
-        <Sidebar title={SIDE_TITLES[activity]} width={sidebarWidth} visible={sidebarVisible} actions={sidebarActions} onResizeStart={startSidebarResize}>
+        <Sidebar title={activePluginPanel ? activePluginPanel.title : (SIDE_TITLES[activity] || '')} width={sidebarWidth} visible={sidebarVisible} actions={sidebarActions} onResizeStart={startSidebarResize}>
           {sidebarBody}
         </Sidebar>
         <div className="main-col">

@@ -1,25 +1,13 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 
 export function Logo({ size = 24 }) {
-  const id = useId().replace(/:/g, '');
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id={`lg-${id}`} x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#22d3ee" /><stop offset=".5" stopColor="#3b82f6" /><stop offset="1" stopColor="#8b5cf6" />
-        </linearGradient>
-        <linearGradient id={`lg2-${id}`} x1="18" y1="16" x2="46" y2="48" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#0a0e17" /><stop offset="1" stopColor="#0f172a" />
-        </linearGradient>
-      </defs>
-      <rect x="10" y="10" width="44" height="44" rx="12" fill={`url(#lg-${id})`} />
-      <rect x="16" y="16" width="32" height="32" rx="8" fill={`url(#lg2-${id})`} />
-      <path d="M24 23l-8 9 8 9M40 23l8 9-8 9" stroke="#e0f2fe" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M35 21l-6 22" stroke="#67e8f9" strokeWidth="3.2" strokeLinecap="round" />
-      <g stroke={`url(#lg-${id})`} strokeWidth="3" strokeLinecap="round">
-        <path d="M22 5v5M32 5v5M42 5v5M22 54v5M32 54v5M42 54v5M5 22h5M5 32h5M5 42h5M54 22h5M54 32h5M54 42h5" />
-      </g>
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="7" y="7" width="50" height="50" rx="7" fill="currentColor" fillOpacity="0.14" />
+      <rect x="7" y="7" width="50" height="50" rx="7" stroke="currentColor" strokeWidth="3" />
+      <path d="M25 22l-9 10 9 10M39 22l9 10-9 10" stroke="currentColor" strokeWidth="4" strokeLinecap="square" strokeLinejoin="miter" />
+      <path d="M34 19l-4 26" stroke="currentColor" strokeWidth="4" strokeLinecap="square" />
     </svg>
   );
 }

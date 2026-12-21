@@ -28,9 +28,8 @@ export default function TitleBar({ menus, title, onPalette }) {
   return (
     <header className="titlebar" ref={barRef}>
       <div className="tb-logo">
-        <Logo size={23} />
+        <Logo size={20} />
         <span className="name">MicroPilot</span>
-        <span className="tag">MICROPYTHON</span>
       </div>
       <nav className="menubar">
         {menus.map((menu, i) => (

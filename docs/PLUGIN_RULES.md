@@ -64,13 +64,16 @@
 | `notifications` | `micropilot.notify` | 界面通知（始终可用） |
 | `output` | `micropilot.output` | 输出面板日志（始终可用） |
 | `editor` | `micropilot.editor` | 读写当前编辑器内容、读取选区与文件名、打开项目文件 |
-| `ui` | `micropilot.ui` | 注入样式、状态栏项、菜单项、主题变量、DOM 访问 |
+| `ui` | `micropilot.ui` | 注入样式、状态栏项、菜单项、主题变量、DOM 访问、注册侧栏面板与欢迎页、使用内置 UI 组件库 `ui.kit` |
 | `settings` | `micropilot.settings` | 读取 / 修改设置并监听变化 |
 | `storage` | `micropilot.storage` | 插件私有键值存储（持久化到 `plugin-data/<id>.json`） |
 | `files` | `micropilot.files` | 读写当前项目内的文件（相对路径，禁止越界） |
+| `filesystem` | `micropilot.fsx` / `micropilot.workspace` | 浏览与打开本地文件、最近文件，调用宿主的打开 / 保存 / 连接设备等动作；仅系统插件与明确声明的插件可用 |
 | `network` | `micropilot.net` | 通过主进程发起 http/https GET 请求 |
 
 未知权限名称会被忽略并在插件管理页提示。
+
+> **系统插件**：`system-thonny` 为 MicroPilot 内置系统插件（提供 Thonny 文件逻辑），标记为「系统插件」，不可卸载，不参与修复工具的禁用与隔离，安全模式下仍会加载；任何插件不得使用 `system-` 开头的 ID 或声明 `"system": true`，否则安装会被拒绝。
 
 ## 四、安装来源与信任
 
@@ -103,6 +106,12 @@
   4. 将 `plugin.json` 损坏或入口缺失的插件移动到 `<用户数据>/plugins-quarantine/<id>-<时间戳>/` 隔离；
   5. 生成修复报告并写入审计日志。
 - **安全模式**：开启时设置页顶部显示提示条，可一键「退出安全模式」；安全模式下任何插件代码都不会执行，适合排查故障或恶意插件。
+
+## 五点五、插件 UI 规范（2.2）
+
+- 插件界面应优先使用 `micropilot.ui.kit` 提供的组件（按钮、输入框、下拉框、复选框、列表、表格、标签页、对话框、菜单、徽标、KV 等），不要自行引入框架或打包 React。
+- 组件统一使用 `.pk-*` 样式类，自动适配暗 / 亮主题、强调色与界面缩放；如需自定义样式，请只修改自己挂载的节点，不要覆盖宿主全局样式或隐藏安全相关按钮。
+- 插件界面不得伪装成系统弹窗诱导用户输入凭据，不得在未说明用途时修改文件或设置。
 
 ## 六、版本与兼容
 

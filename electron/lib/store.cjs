@@ -39,6 +39,9 @@ const DEFAULTS = {
   // 插件系统
   pluginsDisabled: [],
   pluginsSafeMode: false,
+  // 文件逻辑（由系统插件 system-thonny 提供：micro = 当前布局，thonny = Thonny 风格文件逻辑）
+  fileMode: 'micro',
+  recentFiles: [],
 };
 
 let cache = null;
@@ -54,6 +57,8 @@ function init() {
   }
   cache = { ...DEFAULTS, ...saved };
   if (!Array.isArray(cache.recentProjects)) cache.recentProjects = [];
+  if (!Array.isArray(cache.recentFiles)) cache.recentFiles = [];
+  if (cache.fileMode !== 'thonny') cache.fileMode = 'micro';
   return cache;
 }
 
@@ -85,4 +90,15 @@ function removeRecent(projectPath) {
   return set({ recentProjects: get().recentProjects.filter((p) => p.path !== projectPath) }).recentProjects;
 }
 
-module.exports = { DEFAULTS, init, get, set, addRecent, removeRecent };
+function addRecentFile(filePath) {
+  if (!filePath) return get().recentFiles;
+  const list = (get().recentFiles || []).filter((p) => p.path !== filePath);
+  list.unshift({ path: filePath, name: path.basename(filePath), at: Date.now() });
+  return set({ recentFiles: list.slice(0, 20) }).recentFiles;
+}
+
+function removeRecentFile(filePath) {
+  return set({ recentFiles: (get().recentFiles || []).filter((p) => p.path !== filePath) }).recentFiles;
+}
+
+module.exports = { DEFAULTS, init, get, set, addRecent, removeRecent, addRecentFile, removeRecentFile };
