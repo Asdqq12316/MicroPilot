@@ -18,25 +18,25 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 - **1.3.0 新增**：界面图形图片化——Logo 与全部界面图标在构建时预渲染为 PNG 图片（4 套强调色 Logo、图标雪碧图），运行时直接显示图片而不是实时绘制 SVG；启动闪屏 Logo 同样改为图片并动态读取版本号。
 - **1.3.0 包含（自 1.1.0 起）**：界面优化（中性灰配色、系统字体、无渐变 / 发光 / 毛玻璃）、插件 UI 组件库（`micropilot.ui.kit` 与侧栏面板 / 欢迎页挂载）、Thonny 文件逻辑系统插件（设置中一键切换）、本地 MCP 连接接口（含配置导出与内置教程）、性能优化设置、类 VS Code 的插件系统（权限、界面定制、安全扫描与修复工具）。
 
-![欢迎页](https://gcore.jsdelivr.net/gh/Asdqq12316/MicroPilot@main/screenshots/01-welcome.png)
+![欢迎页](screenshots/01-welcome.png)
 
 ## 界面预览
 
 | 连接模拟器并运行 | 问题面板与语法检查 |
 | --- | --- |
-| ![运行输出](https://gcore.jsdelivr.net/gh/Asdqq12316/MicroPilot@main/screenshots/05-run-output.png) | ![问题面板](https://gcore.jsdelivr.net/gh/Asdqq12316/MicroPilot@main/screenshots/06-problems.png) |
+| ![运行输出](screenshots/05-run-output.png) | ![问题面板](screenshots/06-problems.png) |
 
 | 设备文件管理 | 交互式 REPL |
 | --- | --- |
-| ![设备文件管理](https://gcore.jsdelivr.net/gh/Asdqq12316/MicroPilot@main/screenshots/09-device-file-manager.png) | ![REPL](https://gcore.jsdelivr.net/gh/Asdqq12316/MicroPilot@main/screenshots/03-repl.png) |
+| ![设备文件管理](screenshots/09-device-file-manager.png) | ![REPL](screenshots/03-repl.png) |
 
 | 亮色主题 | 命令面板 |
 | --- | --- |
-| ![亮色主题](https://gcore.jsdelivr.net/gh/Asdqq12316/MicroPilot@main/screenshots/13-light-theme.png) | ![命令面板](https://gcore.jsdelivr.net/gh/Asdqq12316/MicroPilot@main/screenshots/12-palette.png) |
+| ![亮色主题](screenshots/13-light-theme.png) | ![命令面板](screenshots/12-palette.png) |
 
 | 大纲与代码片段 | 设置中心（内置运行时） |
 | --- | --- |
-| ![大纲](https://gcore.jsdelivr.net/gh/Asdqq12316/MicroPilot@main/screenshots/18-outline.png) | ![设置](https://gcore.jsdelivr.net/gh/Asdqq12316/MicroPilot@main/screenshots/15-settings-runtime.png) |
+| ![大纲](screenshots/18-outline.png) | ![设置](screenshots/15-settings-runtime.png) |
 
 更多截图见 [`screenshots/`](screenshots/)。
 
