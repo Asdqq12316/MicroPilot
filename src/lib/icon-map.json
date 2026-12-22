@@ -1,0 +1,378 @@
+{
+  "cell": 24,
+  "scale": 4,
+  "cols": 10,
+  "rows": 10,
+  "width": 960,
+  "height": 960,
+  "icons": {
+    "Activity": [
+      0,
+      0
+    ],
+    "AlertCircle": [
+      96,
+      0
+    ],
+    "AlertTriangle": [
+      192,
+      0
+    ],
+    "ArrowDown": [
+      288,
+      0
+    ],
+    "ArrowUp": [
+      384,
+      0
+    ],
+    "BookOpen": [
+      480,
+      0
+    ],
+    "Box": [
+      576,
+      0
+    ],
+    "Bug": [
+      672,
+      0
+    ],
+    "CaseSensitive": [
+      768,
+      0
+    ],
+    "Check": [
+      864,
+      0
+    ],
+    "CheckCircle2": [
+      0,
+      96
+    ],
+    "ChevronDown": [
+      96,
+      96
+    ],
+    "ChevronRight": [
+      192,
+      96
+    ],
+    "Clock": [
+      288,
+      96
+    ],
+    "Code2": [
+      384,
+      96
+    ],
+    "Command": [
+      480,
+      96
+    ],
+    "Copy": [
+      576,
+      96
+    ],
+    "CornerDownLeft": [
+      672,
+      96
+    ],
+    "CornerDownRight": [
+      768,
+      96
+    ],
+    "Cpu": [
+      864,
+      96
+    ],
+    "Download": [
+      0,
+      192
+    ],
+    "Eraser": [
+      96,
+      192
+    ],
+    "ExternalLink": [
+      192,
+      192
+    ],
+    "Eye": [
+      288,
+      192
+    ],
+    "File": [
+      384,
+      192
+    ],
+    "FileCode2": [
+      480,
+      192
+    ],
+    "FileJson": [
+      576,
+      192
+    ],
+    "FilePlus2": [
+      672,
+      192
+    ],
+    "FileSearch": [
+      768,
+      192
+    ],
+    "FileText": [
+      864,
+      192
+    ],
+    "FileUp": [
+      0,
+      288
+    ],
+    "Files": [
+      96,
+      288
+    ],
+    "Flame": [
+      192,
+      288
+    ],
+    "Folder": [
+      288,
+      288
+    ],
+    "FolderOpen": [
+      384,
+      288
+    ],
+    "FolderPlus": [
+      480,
+      288
+    ],
+    "FolderSearch": [
+      576,
+      288
+    ],
+    "FolderSync": [
+      672,
+      288
+    ],
+    "FolderTree": [
+      768,
+      288
+    ],
+    "Gauge": [
+      864,
+      288
+    ],
+    "HardDrive": [
+      0,
+      384
+    ],
+    "HardDriveDownload": [
+      96,
+      384
+    ],
+    "Hash": [
+      192,
+      384
+    ],
+    "HelpCircle": [
+      288,
+      384
+    ],
+    "History": [
+      384,
+      384
+    ],
+    "Info": [
+      480,
+      384
+    ],
+    "Keyboard": [
+      576,
+      384
+    ],
+    "LayoutGrid": [
+      672,
+      384
+    ],
+    "Link2": [
+      768,
+      384
+    ],
+    "List": [
+      864,
+      384
+    ],
+    "ListTree": [
+      0,
+      480
+    ],
+    "Loader2": [
+      96,
+      480
+    ],
+    "Minus": [
+      192,
+      480
+    ],
+    "Monitor": [
+      288,
+      480
+    ],
+    "Moon": [
+      384,
+      480
+    ],
+    "Package": [
+      480,
+      480
+    ],
+    "Palette": [
+      576,
+      480
+    ],
+    "PanelBottom": [
+      672,
+      480
+    ],
+    "PanelLeft": [
+      768,
+      480
+    ],
+    "Pencil": [
+      864,
+      480
+    ],
+    "Play": [
+      0,
+      576
+    ],
+    "Plug": [
+      96,
+      576
+    ],
+    "Plus": [
+      192,
+      576
+    ],
+    "Power": [
+      288,
+      576
+    ],
+    "Puzzle": [
+      384,
+      576
+    ],
+    "RefreshCw": [
+      480,
+      576
+    ],
+    "Regex": [
+      576,
+      576
+    ],
+    "Replace": [
+      672,
+      576
+    ],
+    "RotateCcw": [
+      768,
+      576
+    ],
+    "Save": [
+      864,
+      576
+    ],
+    "SaveAll": [
+      0,
+      672
+    ],
+    "Search": [
+      96,
+      672
+    ],
+    "Settings": [
+      192,
+      672
+    ],
+    "ShieldAlert": [
+      288,
+      672
+    ],
+    "ShieldCheck": [
+      384,
+      672
+    ],
+    "Sparkles": [
+      480,
+      672
+    ],
+    "Square": [
+      576,
+      672
+    ],
+    "Sun": [
+      672,
+      672
+    ],
+    "Terminal": [
+      768,
+      672
+    ],
+    "Timer": [
+      864,
+      672
+    ],
+    "Trash2": [
+      0,
+      768
+    ],
+    "Unplug": [
+      96,
+      768
+    ],
+    "Upload": [
+      192,
+      768
+    ],
+    "Usb": [
+      288,
+      768
+    ],
+    "Variable": [
+      384,
+      768
+    ],
+    "WholeWord": [
+      480,
+      768
+    ],
+    "Wifi": [
+      576,
+      768
+    ],
+    "WrapText": [
+      672,
+      768
+    ],
+    "Wrench": [
+      768,
+      768
+    ],
+    "X": [
+      864,
+      768
+    ],
+    "ZoomIn": [
+      0,
+      864
+    ],
+    "ZoomOut": [
+      96,
+      864
+    ]
+  }
+}

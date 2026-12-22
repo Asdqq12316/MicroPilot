@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Minus, Square, Copy, X, Search } from 'lucide-react';
+import { Minus, Square, Copy, X, Search } from '../lib/icons';
 import { Logo } from './ui';
 
 export default function TitleBar({ menus, title, onPalette }) {

@@ -1,8 +1,8 @@
 {
   "name": "micropilot-ide",
   "productName": "MicroPilot",
-  "version": "2.2.0-beta",
-  "description": "MicroPilot — MicroPython 集成开发环境（内置运行时，支持 MCP 接口、性能优化、插件系统与插件 UI 组件库、Thonny 文件逻辑系统插件）",
+  "version": "1.3.0",
+  "description": "MicroPilot — MicroPython 集成开发环境（内置运行时，支持 MCP 接口、性能优化、插件系统与插件 UI 组件库、Thonny 文件逻辑系统插件、界面图形图片化）",
   "main": "electron/main.cjs",
   "author": "MicroPilot",
   "license": "MIT",
@@ -14,13 +14,14 @@
     "start": "npm run build && electron .",
     "app": "electron .",
     "test:e2e": "node scripts/e2e.mjs",
-    "pack": "npm run build && npm run icon && electron-builder --win --x64 --dir && node scripts/build-portable.mjs",
-    "dist": "npm run build && npm run icon && electron-builder --win --x64 && node scripts/build-portable.mjs",
+    "pack": "npm run ui-assets && npm run build && npm run icon && electron-builder --win --x64 --dir && node scripts/build-portable.mjs",
+    "dist": "npm run ui-assets && npm run build && npm run icon && electron-builder --win --x64 && node scripts/build-portable.mjs",
     "portable": "node scripts/build-portable.mjs",
     "release:github": "node scripts/publish-release.mjs",
     "test:features": "node scripts/feature-test.mjs",
     "mcp": "node scripts/mcp-bridge.mjs",
-    "cleaner": "node scripts/build-cache-cleaner.mjs"
+    "cleaner": "node scripts/build-cache-cleaner.mjs",
+    "ui-assets": "electron scripts/make-ui-assets.mjs"
   },
   "devDependencies": {
     "@fontsource/inter": "^5.1.1",

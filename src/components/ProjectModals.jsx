@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle, HelpCircle, FolderPlus, FolderOpen, Check, Loader2, X,
-} from 'lucide-react';
+} from '../lib/icons';
 import { Modal } from './ui';
 
 export function ConfirmModal({ modal, onClose }) {

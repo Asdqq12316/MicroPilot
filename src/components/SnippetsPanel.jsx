@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Copy, CornerDownRight, ChevronDown, ChevronRight, LayoutGrid } from 'lucide-react';
+import { Search, Copy, CornerDownRight, ChevronDown, ChevronRight, LayoutGrid } from '../lib/icons';
 import { SNIPPETS, SNIPPET_CATEGORIES } from '../data/snippets';
 import { EmptyState } from './ui';
 

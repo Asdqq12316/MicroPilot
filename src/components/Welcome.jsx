@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Cpu, FolderOpen, FolderPlus, FilePlus2, Clock, X, ChevronRight, BookOpen, Keyboard,
-} from 'lucide-react';
+} from '../lib/icons';
 import { Logo } from './ui';
 import { formatTimeAgo, basename } from '../lib/format';
 

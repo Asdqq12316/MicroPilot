@@ -2,7 +2,7 @@ import React from 'react';
 import {
   Cpu, Usb, Unplug, RefreshCw, Upload, Download, HardDriveDownload, Trash2, Pencil, Play, Folder, FolderPlus,
   FileCode2, FileText, File, Package, Flame, RotateCcw, Power, Loader2, X, CheckCircle2, FolderSync, FileUp,
-} from 'lucide-react';
+} from '../lib/icons';
 import { formatBytes } from '../lib/format';
 import { ProgressBar, EmptyState } from './ui';
 

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { Editor } from '@monaco-editor/react';
 import {
   X, FileCode2, FileJson, FileText, File, Cpu, FilePlus2, ChevronRight, Play, Save,
-} from 'lucide-react';
+} from '../lib/icons';
 import { EDITOR_THEME } from '../monaco';
 import { languageOf, fileKind } from '../lib/monacoUtil';
 import { relativeTo } from '../lib/format';

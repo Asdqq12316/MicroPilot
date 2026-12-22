@@ -139,7 +139,7 @@ function createSplash() {
     if (splashWindow && !splashWindow.isDestroyed()) splashWindow.show();
     startupMark('splash:shown');
   });
-  splashWindow.loadFile(path.join(__dirname, 'splash.html'));
+  splashWindow.loadFile(path.join(__dirname, 'splash.html'), { query: { v: app.getVersion() } });
   startupMark('splash:load-called');
 }
 

@@ -111,6 +111,9 @@ code { font-family: var(--font-mono); font-size: 0.92em; background: var(--code-
 .mono { font-family: var(--font-mono); }
 .muted { color: var(--text-3); }
 .accent { color: var(--accent); }
+/* 图标：构建期预渲染的 PNG 雪碧图（CSS mask 着色），不再实时绘制 SVG */
+.ui-ic { display: inline-block; flex: none; background-color: currentColor; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-mode: alpha; mask-mode: alpha; vertical-align: middle; }
+.app-logo { display: inline-block; flex: none; object-fit: contain; user-select: none; }
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -135,7 +138,7 @@ code { font-family: var(--font-mono); font-size: 0.92em; background: var(--code-
   padding-left: 10px; position: relative; z-index: 100; -webkit-app-region: drag;
 }
 .tb-logo { display: flex; align-items: center; gap: 7px; flex: none; color: var(--accent); }
-.tb-logo svg { width: 20px; height: 20px; }
+.tb-logo img { width: 20px; height: 20px; display: block; }
 .tb-logo .name { font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--text); }
 .tb-logo .tag { font-size: 9px; font-weight: 600; letter-spacing: 0.06em; color: var(--text-4); }
 .menubar { display: flex; align-items: center; gap: 0; margin-left: 8px; -webkit-app-region: no-drag; }
@@ -344,9 +347,9 @@ button.status-item:hover { background: var(--bg-hover); color: var(--text); }
 .callout { display: flex; gap: 9px; padding: 9px 11px; border-radius: 4px; background: var(--bg-hover); border: 1px solid var(--border); border-left: 3px solid var(--accent); color: var(--text-2); font-size: 12px; line-height: 1.6; }
 .callout.warn { border-left-color: var(--yellow); }
 .callout.danger { border-left-color: var(--red); }
-.callout svg { flex: none; margin-top: 2px; color: var(--text-3); }
-.callout.warn svg { color: var(--yellow); }
-.callout.danger svg { color: var(--red); }
+.callout .ui-ic { flex: none; margin-top: 2px; color: var(--text-3); }
+.callout.warn .ui-ic { color: var(--yellow); }
+.callout.danger .ui-ic { color: var(--red); }
 
 /* ------------------------------------------------------------------ command palette */
 .palette-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 3200; display: flex; justify-content: center; align-items: flex-start; padding: 9vh 20px 20px; animation: fadeIn 0.1s ease; }
@@ -373,9 +376,9 @@ button.status-item:hover { background: var(--bg-hover); color: var(--text); }
 .ctx-menu { position: fixed; z-index: 3600; min-width: 200px; background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 5px; padding: 4px; box-shadow: var(--shadow); font-size: 12.5px; animation: modalIn 0.08s ease; }
 .ctx-item { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 3px; color: var(--text-2); text-align: left; }
 .ctx-item:hover { background: var(--bg-hover-strong); color: var(--text); }
-.ctx-item svg { color: var(--text-3); flex: none; }
-.ctx-item:hover svg { color: var(--text); }
-.ctx-item.danger, .ctx-item.danger svg { color: var(--red); }
+.ctx-item .ui-ic { color: var(--text-3); flex: none; }
+.ctx-item:hover .ui-ic { color: var(--text); }
+.ctx-item.danger, .ctx-item.danger .ui-ic { color: var(--red); }
 .ctx-sep { height: 1px; background: var(--border); margin: 4px 6px; }
 
 /* ------------------------------------------------------------------ misc */

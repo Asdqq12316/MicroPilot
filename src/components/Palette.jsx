@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, CornerDownLeft, ArrowUp, ArrowDown, Command, FileText, Code2, Box } from 'lucide-react';
+import { Search, CornerDownLeft, ArrowUp, ArrowDown, Command, FileText, Code2, Box } from '../lib/icons';
 import { filterByFuzzy } from '../lib/fuzzy';
 import { Highlight } from './ui';
 

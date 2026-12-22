@@ -1,6 +1,6 @@
-# MicroPilot 插件开发文档（2.2.0-beta）
+# MicroPilot 插件开发文档（1.3.0）
 
-> **破坏性更新声明**：插件系统处于 beta 阶段，后续版本将对清单字段、权限模型、宿主 API、包格式与沙箱实现进行大规模破坏性更新。请锁定 `apiVersion` 并关注 Release Notes。
+> **插件系统说明**：插件系统已随 1.3.0 进入稳定线，后续版本仍可能对清单字段、权限模型、宿主 API、包格式与沙箱实现进行调整。请锁定 `apiVersion` 并关注 Release Notes。
 >
 > 插件行为规范与安全规则见 [`docs/PLUGIN_RULES.md`](PLUGIN_RULES.md)。
 

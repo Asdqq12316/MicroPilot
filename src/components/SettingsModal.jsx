@@ -3,7 +3,7 @@ import {
   Settings, Palette, Code2, Wrench, Cpu, CheckCircle2, AlertTriangle, RefreshCw, Moon, Sun, Monitor,
   Gauge, Plug, Puzzle, Copy, FolderOpen, Trash2, RotateCcw, Eraser, Timer, Activity, Download,
   Upload, Link2, ShieldCheck, ShieldAlert, BookOpen, FileJson, Search, HardDrive, Package,
-} from 'lucide-react';
+} from '../lib/icons';
 import { Modal } from './ui';
 
 const NAV = [

@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Files, Search, Cpu, LayoutGrid, ListTree, Settings, HelpCircle, Terminal, Puzzle,
-} from 'lucide-react';
+} from '../lib/icons';
 
 const TOP = [
   { id: 'explorer', label: '资源管理器', icon: Files },

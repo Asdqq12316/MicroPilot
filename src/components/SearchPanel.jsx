@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search, CaseSensitive, WholeWord, Regex, ChevronDown, ChevronRight, Loader2, FolderSearch, FileText,
-} from 'lucide-react';
+} from '../lib/icons';
 import { EmptyState } from './ui';
 
 export default function SearchPanel({ project, onOpenResult }) {

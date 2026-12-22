@@ -1,6 +1,6 @@
 # MicroPilot 2.2.0 Beta
 
-> ⚠️ **预发布版本（Beta）**：在 2.1.0-beta 基础上继续迭代，插件系统仍在快速演进。稳定使用建议继续选择 [v1.1.0](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.1.0)。
+> ⚠️ **预发布版本（Beta）**：在 2.1.0-beta 基础上继续迭代。2.2.0 Beta 的全部内容已包含在正式版 [v1.3.0](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.3.0) 中，建议使用 1.3.0。
 
 > 🚨 **插件系统破坏性更新预告**：插件系统目前处于 beta 阶段，**后续版本将对插件清单（`plugin.json`）、权限模型、宿主 API（`micropilot.*`）、包格式、安装目录与沙箱实现进行大规模破坏性更新**。旧插件可能需要改造或重新安装，请插件开发者锁定 `apiVersion` 并关注后续 Release Notes；普通用户升级后如遇插件失效，可在「设置 → 插件 → 修复工具」中进入安全模式并禁用或卸载旧插件。
 
@@ -16,9 +16,9 @@
 
 ## 本次更新
 
-### 1. 去除界面「AI 味」（保持原有布局与全部功能）
+### 1. 界面优化（保持原有布局与全部功能）
 
-调研了社区对 AI 生成界面（AI Slop）的总结与常见软件 / 游戏界面的做法，针对本项目逐项整改，详细对照表见 [`docs/UI_AUDIT.md`](https://github.com/Asdqq12316/MicroPilot/blob/main/docs/UI_AUDIT.md)：
+调研了常见界面设计问题与专业工具软件的做法，针对本项目逐项优化，详细对照表见 [`docs/UI_OPTIMIZATION.md`](https://github.com/Asdqq12316/MicroPilot/blob/main/docs/UI_OPTIMIZATION.md)：
 
 - **配色**：深色主题由蓝黑改为中性灰（`#171717` / `#1b1b1b` / `#1e1e1e`），亮色主题同步改为中性灰；去掉青色第二强调色，每个视图只保留一个低饱和强调色（默认 `#4a7fb5`，可选蓝 / 紫 / 绿 / 琥珀）。
 - **去掉装饰材质**：移除全部渐变（Logo、标题文字、启动页、欢迎页背景）、发光阴影、毛玻璃（`backdrop-filter`）与半透明卡片；浮层仅保留单一阴影层级。
@@ -60,7 +60,7 @@
 
 - 版本号升级为 `2.2.0-beta`；功能清单扩展至 **68 项**（新增：克制的界面设计、Thonny 文件逻辑（系统插件）、一键切换文件逻辑、插件 UI 组件库）。
 - 新功能测试扩展至 **21 步**（新增 UI 组件库面板交互、Thonny 文件模式切换 / 此电脑文件树 / 最近文件 / Thonny 欢迎页），端到端回归保持 **20 步**。
-- 新增文档 [`docs/UI_AUDIT.md`](https://github.com/Asdqq12316/MicroPilot/blob/main/docs/UI_AUDIT.md)；更新 [`docs/PLUGINS.md`](https://github.com/Asdqq12316/MicroPilot/blob/main/docs/PLUGINS.md)、[`docs/PLUGIN_RULES.md`](https://github.com/Asdqq12316/MicroPilot/blob/main/docs/PLUGIN_RULES.md)、`README.md` 与 `history/README.md`。
+- 新增文档 [`docs/UI_OPTIMIZATION.md`](https://github.com/Asdqq12316/MicroPilot/blob/main/docs/UI_OPTIMIZATION.md)；更新 [`docs/PLUGINS.md`](https://github.com/Asdqq12316/MicroPilot/blob/main/docs/PLUGINS.md)、[`docs/PLUGIN_RULES.md`](https://github.com/Asdqq12316/MicroPilot/blob/main/docs/PLUGIN_RULES.md)、`README.md` 与 `history/README.md`。
 
 ## 插件规则摘要（完整版见 docs/PLUGIN_RULES.md）
 

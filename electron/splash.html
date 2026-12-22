@@ -11,7 +11,7 @@
   .inner { position: absolute; inset: 0; border: 1px solid #2c2c2c; padding: 30px 34px 24px; overflow: hidden; display: flex; flex-direction: column; }
   .drag { position: absolute; inset: 0; -webkit-app-region: drag; }
   .top { display: flex; align-items: center; gap: 13px; position: relative; z-index: 2; }
-  .logo { width: 40px; height: 40px; flex: none; color: #4a7fb5; }
+  .logo { width: 40px; height: 40px; flex: none; display: block; object-fit: contain; }
   .brand h1 { font-size: 21px; font-weight: 600; color: #e6e6e6; letter-spacing: 0; }
   .brand p { margin-top: 2px; font-size: 12px; color: #8c8c8c; }
   .ver { margin-left: auto; font-size: 11px; padding: 3px 7px; border-radius: 3px; color: #9c9c9c; background: #242424; border: 1px solid #333; align-self: flex-start; }
@@ -41,17 +41,12 @@
 <div class="inner">
   <div class="drag"></div>
   <div class="top">
-    <svg class="logo" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="7" y="7" width="50" height="50" rx="7" fill="currentColor" fill-opacity="0.14"/>
-      <rect x="7" y="7" width="50" height="50" rx="7" stroke="currentColor" stroke-width="3"/>
-      <path d="M25 22l-9 10 9 10M39 22l9 10-9 10" stroke="currentColor" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"/>
-      <path d="M34 19l-4 26" stroke="currentColor" stroke-width="4" stroke-linecap="square"/>
-    </svg>
+    <img class="logo" src="assets/logo.png" width="40" height="40" alt="" draggable="false" />
     <div class="brand">
       <h1>MicroPilot</h1>
       <p>MicroPython 集成开发环境</p>
     </div>
-    <span class="ver">v2.2.0-beta</span>
+    <span class="ver" id="ver">v1.3.0</span>
   </div>
 
   <div class="center">
@@ -72,6 +67,8 @@
 </div>
 <script>
   const { ipcRenderer } = require('electron');
+  const VER = new URLSearchParams(location.search).get('v');
+  if (VER) document.getElementById('ver').textContent = 'v' + VER;
   const STEP_NAMES = ['加载配置', '准备环境', '构建界面', '初始化编辑器', '启动完成'];
   const stepsEl = document.getElementById('steps');
   STEP_NAMES.forEach((name) => {

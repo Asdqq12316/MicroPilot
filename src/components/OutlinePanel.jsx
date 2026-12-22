@@ -1,5 +1,5 @@
 import React from 'react';
-import { Code2, Box, ListTree, Variable } from 'lucide-react';
+import { Code2, Box, ListTree, Variable } from '../lib/icons';
 import { EmptyState } from './ui';
 
 function Tree({ nodes, depth, onReveal }) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from '../lib/icons';
 
 const ICONS = { success: CheckCircle2, error: AlertCircle, warn: AlertTriangle, info: Info };
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Terminal, AlertCircle, AlertTriangle, X, Trash2, Copy, ArrowDown, Square, RotateCcw, Eraser, Cpu, Info,
-} from 'lucide-react';
+} from '../lib/icons';
 import ReplTerminal from './ReplTerminal';
 import { ProgressBar } from './ui';
 

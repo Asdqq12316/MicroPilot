@@ -27,7 +27,7 @@ function tutorialMarkdown({ url, bridgePath, execPath, version, port }) {
   const p = port || 3927;
   return `# MicroPilot MCP 使用教程
 
-> 适用版本：MicroPilot ${version || '2.1.0-beta'} · 服务地址：\`${url || `http://127.0.0.1:${p}/mcp`}\`
+> 适用版本：MicroPilot ${version || '1.3.0'} · 服务地址：\`${url || `http://127.0.0.1:${p}/mcp`}\`
 
 MicroPilot 内置本地 **MCP（Model Context Protocol）** 服务，让 Claude Desktop、Cursor、VS Code（Cline / Copilot）等 AI 客户端连接 IDE：读取与修改编辑器内容、运行 MicroPython 代码、连接模拟器 / 串口设备、读写设备文件与项目文件。
 

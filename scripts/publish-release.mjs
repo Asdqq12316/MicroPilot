@@ -140,13 +140,13 @@ if (existing.status === 200) {
   console.log('Release 已存在，复用：' + rel.html_url);
   const upd = await apiFetch(`${api}/releases/${rel.id}`, {
     method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, body: body || rel.body, prerelease, draft: false }),
+    body: JSON.stringify({ name, body: body || rel.body, prerelease, draft: false, make_latest: prerelease ? 'false' : 'true' }),
   });
   if (upd.ok) rel = await upd.json();
 } else {
   const created = await apiFetch(`${api}/releases`, {
     method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tag_name: tag, target_commitish: target, name, body, draft: false, prerelease, make_latest: 'false' }),
+    body: JSON.stringify({ tag_name: tag, target_commitish: target, name, body, draft: false, prerelease, make_latest: prerelease ? 'false' : 'true' }),
   });
   const j = await created.json();
   if (!created.ok) { console.error('创建 Release 失败：', created.status, JSON.stringify(j).slice(0, 400)); process.exit(1); }

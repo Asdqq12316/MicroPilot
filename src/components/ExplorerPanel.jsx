@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight, ChevronDown, Folder, FolderOpen, FileCode2, FileJson, FileText, File, FolderPlus, FilePlus2,
-} from 'lucide-react';
+} from '../lib/icons';
 import { fileKind } from '../lib/monacoUtil';
 import { EmptyState } from './ui';
 

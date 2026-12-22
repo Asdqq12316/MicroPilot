@@ -5,12 +5,13 @@ import {
   Command, FileText, FolderSync, FileUp, Sun, Moon, Eye, WrapText, ZoomIn, ZoomOut, Bug, Wrench, AlertCircle,
   PanelLeft, PanelBottom, Pencil, Trash2, Copy, ExternalLink, FileCode2, Code2, Eraser, History, Monitor, Box,
   ArrowDown, Sparkles, Files, Replace, Hash, Power, FolderTree, FileSearch, ChevronRight, Puzzle, BookOpen,
-} from 'lucide-react';
+} from './lib/icons';
 import { DeviceService, INITIAL_STATE } from './device/DeviceService';
 import { bytesToBase64 } from './device/transport';
 import { parseSymbols } from './lib/pythonSymbols';
 import { basename, dirname, joinLocal, formatBytes, nowTime } from './lib/format';
 import { toModelUri } from './lib/monacoUtil';
+import { setAccent } from './lib/accent';
 import { loadPlugins } from './lib/plugins';
 import { pluginKit, PluginErrorBoundary } from './lib/pluginKit';
 import { FEATURE_COUNT } from './data/features';
@@ -2080,6 +2081,7 @@ export default function App() {
       amber: ['#b58a3c', '181,138,60', '#b58a3c'],
     };
     const a = accents[(settings && settings.accent) || 'blue'] || accents.blue;
+    setAccent((settings && settings.accent) || 'blue');
     root.style.setProperty('--accent', a[0]);
     root.style.setProperty('--accent-rgb', a[1]);
     root.style.setProperty('--accent-2', a[2]);

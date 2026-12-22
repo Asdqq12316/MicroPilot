@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Flame, Package, Keyboard, LayoutGrid, FolderOpen, Code2, Cpu, Wrench, Info, Usb, RefreshCw, FolderOpen as FolderIcon,
   CheckCircle2, AlertTriangle, Play, Square, Loader2, Sparkles, X,
-} from 'lucide-react';
+} from '../lib/icons';
 import { Modal, ProgressBar, Logo } from './ui';
 import { FEATURE_GROUPS, FEATURE_COUNT } from '../data/features';
 import { SHORTCUT_GROUPS } from '../lib/shortcuts';

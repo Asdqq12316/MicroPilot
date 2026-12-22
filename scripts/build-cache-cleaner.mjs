@@ -20,16 +20,23 @@ const script = path.resolve(root, 'build/cache-cleaner.nsi');
 
 function findMakensis() {
   if (process.env.MAKENSIS && fs.existsSync(process.env.MAKENSIS)) return process.env.MAKENSIS;
-  const cacheRoot = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'electron-builder', 'Cache', 'nsis');
-  const candidates = [];
-  if (fs.existsSync(cacheRoot)) {
-    for (const ent of fs.readdirSync(cacheRoot, { withFileTypes: true })) {
-      if (!ent.isDirectory()) continue;
-      candidates.push(path.join(cacheRoot, ent.name, 'makensis.exe'));
-      candidates.push(path.join(cacheRoot, ent.name, 'Bin', 'makensis.exe'));
+  const localCache = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'electron-builder', 'Cache');
+  const builderCache = process.env.ELECTRON_BUILDER_CACHE;
+  const roots = [builderCache && path.join(builderCache, 'nsis'), builderCache, path.join(localCache, 'nsis'), localCache].filter(Boolean);
+  for (const root of roots) {
+    if (!fs.existsSync(root)) continue;
+    const queue = [[root, 0]];
+    while (queue.length) {
+      const [dir, depth] = queue.shift();
+      let ents = [];
+      try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { continue; }
+      for (const ent of ents) {
+        const p = path.join(dir, ent.name);
+        if (ent.isFile() && ent.name.toLowerCase() === 'makensis.exe') return p;
+        if (ent.isDirectory() && depth < 3) queue.push([p, depth + 1]);
+      }
     }
   }
-  for (const c of candidates) if (fs.existsSync(c)) return c;
   return 'makensis';
 }
 

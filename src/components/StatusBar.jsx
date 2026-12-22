@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Cpu, Folder, AlertCircle, CheckCircle2, AlertTriangle, Square, Play, Wifi, Activity, Puzzle,
-} from 'lucide-react';
+} from '../lib/icons';
 
 function fmtUptime(sec) {
   const s = Math.max(0, Math.floor(sec || 0));

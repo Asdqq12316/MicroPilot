@@ -1,6 +1,6 @@
 # MicroPilot MCP 使用教程
 
-> 适用版本：MicroPilot 2.1.0-beta · 默认地址：`http://127.0.0.1:3927/mcp`
+> 适用版本：MicroPilot 1.3.0 · 默认地址：`http://127.0.0.1:3927/mcp`
 
 MicroPilot 内置本地 **MCP（Model Context Protocol）** 服务，让 Claude Desktop、Cursor、VS Code（Copilot / Cline）、Claude Code 等 AI 客户端直接连接 IDE：读取与修改编辑器内容、运行 MicroPython 代码、连接模拟器 / 串口设备、读写设备文件与项目文件、读取输出日志。
 
@@ -118,7 +118,7 @@ curl http://127.0.0.1:3927/health
 返回 JSON 示例：
 
 ```json
-{"ok":true,"name":"micropilot-mcp","version":"2.1.0-beta","tools":16,"requests":0,"errors":0}
+{"ok":true,"name":"micropilot-mcp","version":"1.3.0","tools":16,"requests":0,"errors":0}
 ```
 
 手动调用 MCP（初始化握手）：

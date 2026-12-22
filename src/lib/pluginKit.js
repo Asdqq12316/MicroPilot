@@ -6,7 +6,7 @@ import {
   Files, Folder, FolderOpen, FileText, FileCode2, Cpu, Settings, Search, Play, Square, Save, Plus, X,
   RefreshCw, Trash2, Puzzle, Monitor, HardDrive, Download, Upload, Info, Check, AlertTriangle,
   ChevronRight, ChevronDown, Terminal, Clock, List as ListIcon, BookOpen, Package, Wrench, Link2, Eye, Copy,
-} from 'lucide-react';
+} from './icons';
 
 const h = React.createElement;
 

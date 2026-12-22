@@ -1,14 +1,25 @@
 import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { X } from '../lib/icons';
+import { useAccent } from '../lib/accent';
+import logoBlue from '../assets/logo-blue.png';
+import logoViolet from '../assets/logo-violet.png';
+import logoEmerald from '../assets/logo-emerald.png';
+import logoAmber from '../assets/logo-amber.png';
 
-export function Logo({ size = 24 }) {
+const LOGOS = { blue: logoBlue, violet: logoViolet, emerald: logoEmerald, amber: logoAmber };
+
+export function Logo({ size = 24, className = '' }) {
+  const accent = useAccent();
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="7" y="7" width="50" height="50" rx="7" fill="currentColor" fillOpacity="0.14" />
-      <rect x="7" y="7" width="50" height="50" rx="7" stroke="currentColor" strokeWidth="3" />
-      <path d="M25 22l-9 10 9 10M39 22l9 10-9 10" stroke="currentColor" strokeWidth="4" strokeLinecap="square" strokeLinejoin="miter" />
-      <path d="M34 19l-4 26" stroke="currentColor" strokeWidth="4" strokeLinecap="square" />
-    </svg>
+    <img
+      className={className ? `app-logo ${className}` : 'app-logo'}
+      src={LOGOS[accent] || logoBlue}
+      width={size}
+      height={size}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+    />
   );
 }
 

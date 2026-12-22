@@ -113,6 +113,33 @@ try {
   await main.waitForSelector('.app-shell', { timeout: 25000 });
   await main.waitForTimeout(1000);
 
+  // ============================================================ UI 图形图片化
+  await step('UI: graphics are pre-rendered images (no runtime SVG icons)', async () => {
+    const r = await main.evaluate(() => {
+      const imgs = Array.from(document.querySelectorAll('img.app-logo'));
+      const loaded = imgs.filter((i) => i.complete && i.naturalWidth > 0);
+      const icons = Array.from(document.querySelectorAll('.ui-ic'));
+      const first = icons[0];
+      const mask = first ? (getComputedStyle(first).webkitMaskImage || getComputedStyle(first).maskImage || '') : '';
+      const svgHosts = ['.titlebar', '.activity-bar', '.welcome', '.wc-hero', '.wc-grid']
+        .map((sel) => ({ sel, svg: Array.from(document.querySelectorAll(sel + ' svg')).length }));
+      return {
+        logoCount: imgs.length,
+        logoLoaded: loaded.length,
+        logoInTitlebar: !!document.querySelector('.titlebar img.app-logo'),
+        iconCount: icons.length,
+        iconMask: mask,
+        svgHosts,
+      };
+    });
+    if (!r.logoInTitlebar) throw new Error('titlebar logo should be an <img>');
+    if (r.logoLoaded < 1 || r.logoLoaded !== r.logoCount) throw new Error('logo images not loaded: ' + JSON.stringify(r));
+    if (r.iconCount < 20) throw new Error('expected many .ui-ic image icons, got ' + r.iconCount);
+    if (!/icons/.test(r.iconMask)) throw new Error('icon should use pre-rendered sprite as mask: ' + r.iconMask);
+    const bad = r.svgHosts.filter((x) => x.svg > 0);
+    if (bad.length) throw new Error('runtime svg still rendered: ' + JSON.stringify(bad));
+  });
+
   // ===================================================================== MCP
   await step('MCP: server starts on 127.0.0.1 and health responds', async () => {
     const h = await health(MCP_BASE, 20000);
