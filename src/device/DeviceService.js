@@ -472,7 +472,16 @@ export class DeviceService {
       await transport.open({ baudRate, label });
       this._connectStep(36, '进入原始 REPL', '中断当前程序并切换到 Raw REPL');
       this.replMode = 'friendly';
-      await this.enterRawRepl({ softReset: false, timeout: 10000 });
+      try {
+        await this.enterRawRepl({ softReset: false, timeout: 10000 });
+      } catch (e) {
+        // The built-in simulator can be slow to cold-start (antivirus scan, first launch):
+        // retry the handshake once before reporting a connection failure.
+        if (kind !== 'sim') throw e;
+        this._waiters = [];
+        this.rx = new Uint8Array(0);
+        await this.enterRawRepl({ softReset: false, timeout: 15000 });
+      }
       this._connectStep(54, '读取设备信息', '查询固件版本、芯片、内存与存储');
       const infoRes = await this._execLocked(INFO_CODE, { timeout: 8000 });
       if (infoRes.stderr && infoRes.stderr.trim() && !infoRes.stdout.includes('version=')) {

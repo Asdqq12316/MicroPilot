@@ -5,6 +5,7 @@ const { app } = require('electron');
 
 const DEFAULTS = {
   theme: 'dark',
+  style: 'professional',
   accent: 'blue',
   fontSize: 14,
   uiScale: 1,
@@ -59,6 +60,7 @@ function init() {
   if (!Array.isArray(cache.recentProjects)) cache.recentProjects = [];
   if (!Array.isArray(cache.recentFiles)) cache.recentFiles = [];
   if (cache.fileMode !== 'thonny') cache.fileMode = 'micro';
+  if (cache.style !== 'vivid') cache.style = 'professional';
   return cache;
 }
 

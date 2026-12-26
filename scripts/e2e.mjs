@@ -72,8 +72,29 @@ try {
   await main.waitForTimeout(900);
   await step('welcome page renders', async () => {
     await main.waitForSelector('.welcome');
-    await waitBody('69 项实用功能');
+    await waitBody('70 项实用功能');
     await shot('01-welcome');
+  });
+
+  await step('vivid style (绚丽) selectable in appearance settings', async () => {
+    await main.keyboard.press('Control+,');
+    await main.waitForSelector('.settings-layout');
+    await main.waitForTimeout(350);
+    await main.locator('.set-row', { hasText: '界面风格' }).locator('.seg button', { hasText: '绚丽' }).click();
+    await main.waitForFunction(() => document.documentElement.dataset.style === 'vivid', null, { timeout: 5000 });
+    await main.waitForTimeout(500);
+    await main.locator('.modal-foot .btn.primary', { hasText: '完成' }).click();
+    await main.waitForTimeout(450);
+    await shot('21-style-vivid-welcome');
+    // 切回专业风格，后续步骤继续以专业风格运行
+    await main.keyboard.press('Control+,');
+    await main.waitForSelector('.settings-layout');
+    await main.waitForTimeout(350);
+    await main.locator('.set-row', { hasText: '界面风格' }).locator('.seg button', { hasText: '专业' }).click();
+    await main.waitForFunction(() => document.documentElement.dataset.style === 'professional', null, { timeout: 5000 });
+    await main.waitForTimeout(450);
+    await main.locator('.modal-foot .btn.primary', { hasText: '完成' }).click();
+    await main.waitForTimeout(400);
   });
 
   await step('connect built-in simulator with progress', async () => {
@@ -369,6 +390,21 @@ try {
     await main.locator('.dev-footer-tools .btn', { hasText: '断开连接' }).click();
     await main.waitForSelector('.dev-hero', { timeout: 10000 });
     await main.waitForFunction(() => document.querySelector('.statusbar')?.innerText.includes('未连接设备'), null, { timeout: 8000 });
+  });
+
+  await step('vivid style editor and settings view', async () => {
+    await main.keyboard.press('Control+,');
+    await main.waitForSelector('.settings-layout');
+    await main.waitForTimeout(350);
+    await main.locator('.set-row', { hasText: '界面风格' }).locator('.seg button', { hasText: '绚丽' }).click();
+    await main.waitForFunction(() => document.documentElement.dataset.style === 'vivid', null, { timeout: 5000 });
+    await main.waitForTimeout(600);
+    await shot('22-style-vivid-settings');
+    await main.locator('.modal-foot .btn.primary', { hasText: '完成' }).click();
+    await main.waitForTimeout(500);
+    await main.locator('.editor-host').click({ position: { x: 300, y: 160 } });
+    await main.waitForTimeout(500);
+    await shot('23-style-vivid-editor');
   });
 
   const realErrors = consoleErrors.filter((e) => !/Security Warning|Content-Security-Policy|Autofill|DevTools/i.test(e));

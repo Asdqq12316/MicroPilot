@@ -8,16 +8,23 @@
 
 | 版本 | 日期 | 状态 | 源码目录 | 安装包（GitHub Releases） |
 | --- | --- | --- | --- | --- |
-| **v1.3.0** | 2026-12-22 | 正式版（当前版本） | 仓库根目录 | [v1.3.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.3.0) |
-| **v2.2.0-beta** | 2026-12-21 | 已发布（预发布，已被 v1.3.0 取代） | 提交 `c1de743` | [v2.2.0-beta Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.2.0-beta) |
+| **v1.4.0** | 2026-12-27 | 正式版（当前版本） | 仓库根目录 | [v1.4.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.4.0) |
+| **v1.3.0** | 2026-12-22 | 已发布（1.x 稳定线上一正式版） | 提交 `4c1ddab` | [v1.3.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.3.0) |
+| **v2.2.0-beta** | 2026-12-21 | 已发布（预发布，已被 v1.3.0 / v1.4.0 取代） | 提交 `c1de743` | [v2.2.0-beta Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.2.0-beta) |
 | **v2.1.0-beta** | 2026-12-20 | 已发布（预发布，已被 v1.3.0 取代） | 提交 `6196900` | [v2.1.0-beta Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.1.0-beta) |
 | **v1.1.0** | 2026-12-20 | 已归档（1.3.0 之前的 1.x 稳定版） | [`v1.1.0/`](v1.1.0/) | [v1.1.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.1.0) |
 | **v1.0.0** | 2026-12-19 | 已归档 | [`v1.0.0/`](v1.0.0/) | [v1.0.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.0.0) |
 | **v2.0.0-beta** | 2026-12-19 | 已归档（2.0 停止开发） | [`v2.0.0-beta/`](v2.0.0-beta/) | [v2.0.0-beta Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.0.0-beta) |
 
+## v1.4.0
+
+- 定位：1.x 稳定线最新正式版，在 1.3.0 基础上修复并加固内置模拟器，并新增「专业 / 绚丽」双界面风格切换（可在「设置 → 外观」中选择，启动闪屏同步跟随）。功能清单 70 项，新功能测试 24 步，端到端测试 23 步。
+- 发布说明：[`docs/release-notes-1.4.0.md`](../docs/release-notes-1.4.0.md)。
+- 安装包：见 [v1.4.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.4.0)。
+
 ## v1.3.0
 
-- 定位：1.x 稳定线最新正式版，整合 2.1.0 Beta 与 2.2.0 Beta 的全部能力，并新增界面图形图片化（Logo 与全部界面图标改为构建期预渲染的 PNG 图片，运行时不再实时绘制 SVG）。功能清单 69 项，新功能测试 22 步，端到端测试 20 步。
+- 定位：1.x 稳定线正式版（已被 v1.4.0 取代），整合 2.1.0 Beta 与 2.2.0 Beta 的全部能力，并新增界面图形图片化（Logo 与全部界面图标改为构建期预渲染的 PNG 图片，运行时不再实时绘制 SVG）。功能清单 69 项，新功能测试 22 步，端到端测试 20 步。
 - 发布说明：[`docs/release-notes-1.3.0.md`](../docs/release-notes-1.3.0.md)。
 - 安装包：见 [v1.3.0 Release](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.3.0)。
 - 备注：v2.1.0-beta 与 v2.2.0-beta 的全部内容均已包含在 v1.3.0 中，源码可在对应提交查看。

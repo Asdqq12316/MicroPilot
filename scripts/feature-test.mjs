@@ -14,7 +14,8 @@ const tmpDir = path.join(os.tmpdir(), 'mp-feature-test');
 fs.rmSync(tmpDir, { recursive: true, force: true });
 fs.mkdirSync(path.join(tmpDir, 'userdata'), { recursive: true });
 const userDataDir = path.join(tmpDir, 'userdata');
-const MCP_BASE = 'http://127.0.0.1:3927';
+// 实际端口在应用启动后从测试实例的 MCP 状态读取（3927 被其他实例占用时会自动顺延）
+let MCP_BASE = 'http://127.0.0.1:3927';
 
 const results = [];
 let failed = 0;
@@ -112,6 +113,11 @@ try {
   await main.reload();
   await main.waitForSelector('.app-shell', { timeout: 25000 });
   await main.waitForTimeout(1000);
+  for (let i = 0; i < 40; i++) {
+    const st = await main.evaluate(() => window.api.mcp.status()).catch(() => null);
+    if (st && st.running && st.port) { MCP_BASE = `http://127.0.0.1:${st.port}`; break; }
+    await sleep(250);
+  }
 
   // ============================================================ UI 图形图片化
   await step('UI: graphics are pre-rendered images (no runtime SVG icons)', async () => {
@@ -270,6 +276,8 @@ try {
   });
 
   await step('MCP: settings toggle & port change restart server', async () => {
+    const st0 = await main.evaluate(() => window.api.mcp.status());
+    const port0 = (st0 && st0.port) || 3927;
     await main.evaluate(() => window.api.app.setSettings({ mcpEnabled: false }));
     let down = false;
     try { await fetch(`${MCP_BASE}/health`, { signal: AbortSignal.timeout(1200) }); } catch (e) { down = true; }
@@ -279,7 +287,10 @@ try {
     if (!h2.ok) throw new Error('MCP did not restart on new port');
     const st = await main.evaluate(() => window.api.mcp.status());
     if (!st.running || st.port !== 3931) throw new Error('status mismatch: ' + JSON.stringify(st));
-    await main.evaluate(() => window.api.app.setSettings({ mcpPort: 3927 }));
+    await main.evaluate((p) => window.api.app.setSettings({ mcpPort: p }), port0);
+    const st2 = await main.evaluate(() => window.api.mcp.status());
+    if (!st2.running) throw new Error('MCP did not restart on original port: ' + JSON.stringify(st2));
+    MCP_BASE = `http://127.0.0.1:${st2.port}`;
     await health(MCP_BASE, 10000);
   });
 
@@ -613,6 +624,92 @@ try {
     const s3 = await getSettings();
     if (s3.fileMode !== 'micro') throw new Error('fileMode not restored: ' + s3.fileMode);
     if (!(await main.locator('.activity-btn[data-activity="explorer"]').isVisible())) throw new Error('explorer should be visible in micro mode');
+  });
+
+  await step('Theme: switch between 专业 and 绚丽 styles (dark & light)', async () => {
+    const rootVars = () => main.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      return {
+        style: document.documentElement.dataset.style,
+        theme: document.documentElement.dataset.theme,
+        bgApp: cs.getPropertyValue('--bg-app').trim(),
+        accent: cs.getPropertyValue('--accent').trim(),
+        accent2: cs.getPropertyValue('--accent-2').trim(),
+        radius: cs.getPropertyValue('--radius').trim(),
+        font: cs.getPropertyValue('--font-ui').trim(),
+      };
+    });
+    await openSettings();
+    await gotoTab('外观');
+    const styleRow = main.locator('.set-row', { hasText: '界面风格' });
+    const themeRow = main.locator('.set-row', { hasText: '界面主题' });
+    let v = await rootVars();
+    if (v.style !== 'professional') throw new Error('default style should be professional: ' + JSON.stringify(v));
+    await styleRow.locator('.seg button', { hasText: '绚丽' }).click();
+    await main.waitForFunction(() => document.documentElement.dataset.style === 'vivid', null, { timeout: 5000 });
+    await main.waitForTimeout(400);
+    v = await rootVars();
+    if (v.bgApp.toLowerCase() !== '#070b12') throw new Error('vivid dark --bg-app mismatch: ' + v.bgApp);
+    if (v.accent !== '#4d8dff') throw new Error('vivid accent mismatch: ' + v.accent);
+    if (v.accent2 !== '#38bdf8') throw new Error('vivid accent-2 mismatch: ' + v.accent2);
+    if (v.radius !== '10px') throw new Error('vivid radius mismatch: ' + v.radius);
+    if (!/Inter/.test(v.font)) throw new Error('vivid font mismatch: ' + v.font);
+    let s = await getSettings();
+    if (s.style !== 'vivid') throw new Error('style not persisted: ' + s.style);
+    await themeRow.locator('.seg button', { hasText: '亮色' }).click();
+    await main.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 5000 });
+    await main.waitForTimeout(350);
+    v = await rootVars();
+    if (v.bgApp.toLowerCase() !== '#eef2f8') throw new Error('vivid light --bg-app mismatch: ' + v.bgApp);
+    await themeRow.locator('.seg button', { hasText: '暗色' }).click();
+    await styleRow.locator('.seg button', { hasText: '专业' }).click();
+    await main.waitForFunction(() => document.documentElement.dataset.style === 'professional', null, { timeout: 5000 });
+    await main.waitForTimeout(350);
+    v = await rootVars();
+    if (v.bgApp.toLowerCase() !== '#171717') throw new Error('professional --bg-app mismatch: ' + v.bgApp);
+    if (v.accent !== '#4a7fb5') throw new Error('professional accent mismatch: ' + v.accent);
+    if (v.radius !== '4px') throw new Error('professional radius mismatch: ' + v.radius);
+    s = await getSettings();
+    if (s.style !== 'professional') throw new Error('style not restored: ' + s.style);
+    await closeSettings();
+  });
+
+  await step('Simulator: quick reconnect keeps session alive and REPL works', async () => {
+    const devBtn = main.locator('.activity-btn[title="设备与模拟器"]');
+    if (!(await main.locator('.device-panel').first().isVisible().catch(() => false))) {
+      await devBtn.click();
+      await main.waitForTimeout(500);
+    }
+    const disc = main.locator('.dev-footer-tools .btn', { hasText: '断开连接' });
+    if (await disc.count()) {
+      await disc.first().click();
+      await main.waitForSelector('.dev-hero', { timeout: 10000 });
+    }
+    await main.waitForSelector('.dev-connect-btns .btn.primary', { timeout: 10000 });
+    await main.locator('.dev-connect-btns .btn.primary').click();
+    await main.waitForSelector('.dev-card', { timeout: 25000 });
+    await main.waitForTimeout(120);
+    // 立即断开并重连：旧 Python 进程在 stop() 后 400ms 被回收，它的退出事件不能误伤新会话
+    await main.locator('.dev-footer-tools .btn', { hasText: '断开连接' }).click();
+    await main.waitForSelector('.dev-connect-btns .btn.primary', { timeout: 8000 });
+    await main.locator('.dev-connect-btns .btn.primary').click();
+    await main.waitForSelector('.dev-card', { timeout: 25000 });
+    await main.waitForTimeout(1300);
+    if (!(await main.locator('.dev-card').count()) || (await main.locator('.dev-hero').count())) {
+      throw new Error('simulator did not stay connected after quick reconnect');
+    }
+    const cardText = (await main.locator('.dev-card').innerText()).replace(/\s+/g, ' ');
+    if (!cardText.includes('已连接') || !cardText.includes('MicroPython')) throw new Error('unexpected device card: ' + cardText);
+    await main.locator('.panel-tab', { hasText: 'REPL 终端' }).click();
+    await main.waitForTimeout(500);
+    const box = await main.locator('.repl-term').boundingBox();
+    await main.mouse.click(box.x + 60, box.y + 40);
+    await main.waitForTimeout(200);
+    await main.keyboard.type('print(6*7)');
+    await main.keyboard.press('Enter');
+    await main.waitForFunction(() => /(^|[^0-9])42([^0-9]|$)/.test(document.querySelector('.repl-term')?.innerText || ''), null, { timeout: 8000 });
+    await main.locator('.dev-footer-tools .btn', { hasText: '断开连接' }).click();
+    await main.waitForSelector('.dev-hero', { timeout: 10000 });
   });
 
   const realErrors = consoleErrors.filter((e) => !/Security Warning|Content-Security-Policy|Autofill|DevTools/i.test(e));

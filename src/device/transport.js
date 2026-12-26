@@ -101,8 +101,12 @@ export class SimulatorTransport {
       this.closed = true;
       if (this.onClose) {
         const msg = info && info.error === 'python-not-found'
-          ? '未找到 Python，无法运行模拟器。请在设置中配置 Python 路径。'
-          : `模拟器进程已退出（代码 ${info && info.code}）`;
+          ? '内置 Python 运行时不可用，无法运行模拟器。请重新安装 MicroPilot。'
+          : info && info.error === 'script-not-found'
+            ? '未找到模拟器脚本（mp_simulator.py）。请重新安装 MicroPilot。'
+            : info && info.error
+              ? `模拟器启动失败：${info.error}`
+              : `模拟器进程已退出（代码 ${info && info.code}）`;
         this.onClose(new Error(msg));
       }
     }));

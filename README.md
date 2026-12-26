@@ -12,9 +12,10 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 
 - **零依赖、开箱即用**：安装包与便携版已内置便携 Python 3.13.14 与 esptool 4.8.1，电脑端运行、实时语法检查、设备模拟器、固件烧录全部离线可用，**目标电脑无需安装 Python、Node.js 或任何其他环境**。
 - **自带设备模拟器**：没有开发板也能完整体验连接、REPL、运行、上传、同步、备份等全部流程；模拟器文件系统持久化保存。
-- **现代编辑器体验**：Monaco 智能补全（20+ MicroPython 模块，带中文说明）、函数签名提示、悬停文档、大纲、符号跳转、全局搜索、命令面板、暗 / 亮双主题。
+- **现代编辑器体验**：Monaco 智能补全（20+ MicroPython 模块，带中文说明）、函数签名提示、悬停文档、大纲、符号跳转、全局搜索、命令面板、暗 / 亮双主题，以及「专业 / 绚丽」双界面风格切换。
 - **真正的工程化能力**：项目同步、设备备份、固件烧录向导、mip 包管理器、问题面板、自动保存、会话恢复、可拖拽面板与界面缩放。
-- **69 项实用功能**，全部真实可用；核心路径由 20 步端到端测试与 22 步新功能测试覆盖。
+- **70 项实用功能**，全部真实可用；核心路径由 23 步端到端测试与 24 步新功能测试覆盖。
+- **1.4.0 新增**：修复并加固内置模拟器（旧进程延迟退出误伤新会话、启动失败反馈、握手重试）；「设置 → 外观」新增界面风格选择——**专业**（中性灰简洁风格）与**绚丽**（蓝色渐变、毛玻璃、圆角与 Inter 字体），暗色 / 亮色均适配，启动闪屏同步跟随。
 - **1.3.0 新增**：界面图形图片化——Logo 与全部界面图标在构建时预渲染为 PNG 图片（4 套强调色 Logo、图标雪碧图），运行时直接显示图片而不是实时绘制 SVG；启动闪屏 Logo 同样改为图片并动态读取版本号。
 - **1.3.0 包含（自 1.1.0 起）**：界面优化（中性灰配色、系统字体、无渐变 / 发光 / 毛玻璃）、插件 UI 组件库（`micropilot.ui.kit` 与侧栏面板 / 欢迎页挂载）、Thonny 文件逻辑系统插件（设置中一键切换）、本地 MCP 连接接口（含配置导出与内置教程）、性能优化设置、类 VS Code 的插件系统（权限、界面定制、安全扫描与修复工具）。
 
@@ -38,6 +39,10 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 | --- | --- |
 | ![大纲](screenshots/18-outline.png) | ![设置](screenshots/15-settings-runtime.png) |
 
+| 绚丽风格（欢迎页） | 绚丽风格（设置与编辑器） |
+| --- | --- |
+| ![绚丽风格欢迎页](screenshots/21-style-vivid-welcome.png) | ![绚丽风格编辑器](screenshots/23-style-vivid-editor.png) |
+
 更多截图见 [`screenshots/`](screenshots/)。
 
 历史版本源码与校验信息见 [`history/`](history/README.md)。
@@ -48,23 +53,30 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 
 | 产物 | 说明 |
 | --- | --- |
-| `MicroPilot-Setup-1.3.0.exe` | **Windows 安装包**（NSIS，约 132 MB）。双击安装，可自选安装目录，自动创建桌面与开始菜单快捷方式，可在「Windows 设置 → 应用」或安装目录下的 `Uninstall MicroPilot.exe` 卸载。安装后双击图标约 1 秒内出现启动闪屏。 |
-| `MicroPilot-Portable-1.3.0.exe` | **便携单文件版**（约 171 MB）。双击直接运行，无需安装。首次启动时启动器窗口会在 1 秒内出现并把运行文件解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`（本机约 25 秒，视磁盘与杀毒软件而定），**之后每次启动直接复用缓存，约 1 秒内出现启动闪屏**。 |
+| `MicroPilot-Setup-1.4.0.exe` | **Windows 安装包**（NSIS，138,749,758 字节 / 约 132 MB）。双击安装，可自选安装目录，自动创建桌面与开始菜单快捷方式，可在「Windows 设置 → 应用」或安装目录下的 `Uninstall MicroPilot.exe` 卸载。安装后双击图标约 1 秒内出现启动闪屏。 |
+| `MicroPilot-Portable-1.4.0.exe` | **便携单文件版**（179,256,005 字节 / 约 171 MB）。双击直接运行，无需安装。首次启动时启动器窗口会在 1 秒内出现并把运行文件解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`（本机约 25 秒，视磁盘与杀毒软件而定），**之后每次启动直接复用缓存，约 1 秒内出现启动闪屏**。 |
 | `MicroPilot-CacheCleaner.exe` | **便携版缓存清理工具**（约 70 KB，同时收录在仓库 [`tools/`](tools/)）。一键清除 `%LOCALAPPDATA%\MicroPilotPortable` 缓存，也可使用 `tools/clear-portable-cache.cmd`。 |
 
 > 两个主产物均自带 Electron 运行时、便携 Python 3.13.14、esptool 4.8.1 以及模拟器、语法检查脚本与 MCP stdio 桥接脚本，**无需任何前置环境**。
 >
 > 安装包未做商业代码签名，首次运行时 Windows SmartScreen 可能提示「已保护你的电脑」，点击「更多信息 → 仍要运行」即可。
 >
-> **1.3.0 为 1.x 稳定线最新正式版**，整合了 1.1.0 之后 2.1.0 Beta 与 2.2.0 Beta 的全部功能，并新增界面图形图片化；此前的 2.1.0 Beta / 2.2.0 Beta 预发布版本已被 1.3.0 取代，建议升级到 1.3.0。
+> **1.4.0 为 1.x 稳定线最新正式版**，在 1.3.0 基础上修复并加固内置模拟器，新增「专业 / 绚丽」界面风格选择；1.3.0 已整合 1.1.0 之后 2.1.0 Beta 与 2.2.0 Beta 的全部功能（含界面图形图片化），建议升级到 1.4.0。
 >
 > 早期版本（`v1.0.0`、`v1.1.0`、`v2.0.0-beta`）的源码已归档到 [`history/`](history/README.md)，对应安装包可在 [Releases](https://github.com/Asdqq12316/MicroPilot/releases) 中下载。
 
 **系统要求**：Windows 10 / 11（x64）。macOS 与 Linux 需从源码运行（见下文）。
 
+## 1.4.0 更新内容（包含自 1.3.0 起全部变更）
+
+完整说明见 [`docs/release-notes-1.4.0.md`](docs/release-notes-1.4.0.md)。1.3.0 及更早版本的全部内容（界面图形图片化、界面优化、插件 UI 组件库、Thonny 文件逻辑、MCP 连接接口、性能优化设置、插件系统与便携版缓存清理工具）均已包含在 1.4.0 中，详见 [`docs/release-notes-1.3.0.md`](docs/release-notes-1.3.0.md)。
+
+- **修复并加固内置模拟器**：修复旧模拟器进程延迟退出时向新会话误发退出事件、导致快速断开/重连后模拟器被误判为已退出的问题；隔离旧进程监听并增加 `spawn` 失败反馈与缺失运行时/脚本的明确提示；连接握手超时自动重试一次；修正过时的「未找到 Python，请在设置中配置 Python 路径」提示（现已内置 Python 运行时）。
+- **界面风格选择（专业 / 绚丽）**：「设置 → 外观 → 界面风格」可随时切换并持久保存。专业为当前的中性灰简洁风格；绚丽恢复早期蓝色渐变、发光、毛玻璃、圆角与 Inter / JetBrains Mono 字体，欢迎页图标与模板配色同步点亮。暗色 / 亮色主题、4 套强调色与界面缩放均对两种风格生效；启动闪屏同步采用所选风格，Logo 仍为预渲染 PNG 图片。
+
 ## 1.3.0 更新内容（包含自 1.1.0 起全部变更）
 
-1.3.0 是 1.x 稳定线的最新正式版本，包含 1.1.0 之后 2.1.0 Beta、2.2.0 Beta 与 1.3.0 的全部内容，完整说明见 [`docs/release-notes-1.3.0.md`](docs/release-notes-1.3.0.md)。
+1.3.0 是 1.x 稳定线上一正式版本，包含 1.1.0 之后 2.1.0 Beta、2.2.0 Beta 与 1.3.0 的全部内容，完整说明见 [`docs/release-notes-1.3.0.md`](docs/release-notes-1.3.0.md)。
 
 - **界面图形图片化（1.3.0 新增）**：Logo 与全部界面图标在构建时预渲染为 PNG 图片（4 套强调色 Logo、92 个图标的 4x 雪碧图），运行时直接显示图片而不是实时绘制 SVG；启动闪屏 Logo 改为图片，版本号从 `app.getVersion()` 动态读取。
 - **界面优化**：调研常见界面设计问题并逐项优化（完整对照见 [`docs/UI_OPTIMIZATION.md`](docs/UI_OPTIMIZATION.md)）——中性灰主题与单一低饱和强调色，移除全部渐变、发光、毛玻璃与装饰性动画，统一 3–6px 圆角；不再打包 Inter 字体，改用系统字体栈；重写启动闪屏；精简欢迎页文案；日志去掉 `▶ ✔ ✖ ⏹` 表情符号；布局与全部功能保持不变。
@@ -90,104 +102,105 @@ MicroPilot 基于 Electron + React + Monaco Editor + xterm.js 构建，内置**�
 
 ## 功能特性
 
-应用内「帮助 → 功能清单」可查看同样的列表（共 69 项）。
+应用内「帮助 → 功能清单」可查看同样的列表（共 70 项）。
 
 <details open>
-<summary><b>界面与体验（12）</b></summary>
+<summary><b>界面与体验（13）</b></summary>
 
 1. 启动闪屏与真实分阶段进度
 2. 现代化无边框窗口
 3. 暗色 / 亮色双主题
 4. 强调色与界面缩放
-5. 克制的界面设计
-6. 界面图形图片化
-7. 可拖拽面板尺寸
-8. 五视图活动栏
-9. 信息丰富的状态栏
-10. 欢迎页
-11. 统一通知与确认弹窗
-12. 应用内功能清单与快捷键速查
+5. 界面风格：专业 / 绚丽
+6. 专业风格（简洁克制）
+7. 界面图形图片化
+8. 可拖拽面板尺寸
+9. 五视图活动栏
+10. 信息丰富的状态栏
+11. 欢迎页
+12. 统一通知与确认弹窗
+13. 应用内功能清单与快捷键速查
 
 </details>
 
 <details>
 <summary><b>项目与文件（12）</b></summary>
 
-13. 文件夹即项目
-14. 完整文件操作
-15. 标签页编辑
-16. 保存 / 另存为 / 保存全部
-17. 重新打开已关闭标签
-18. 会话恢复
-19. 最近项目
-20. 新建项目向导
-21. 拖拽打开文件
-22. 外部修改自动重载
-23. Thonny 文件逻辑（系统插件）
-24. 一键切换文件逻辑
+14. 文件夹即项目
+15. 完整文件操作
+16. 标签页编辑
+17. 保存 / 另存为 / 保存全部
+18. 重新打开已关闭标签
+19. 会话恢复
+20. 最近项目
+21. 新建项目向导
+22. 拖拽打开文件
+23. 外部修改自动重载
+24. Thonny 文件逻辑（系统插件）
+25. 一键切换文件逻辑
 
 </details>
 
 <details>
 <summary><b>编辑与智能（16）</b></summary>
 
-25. Monaco 代码编辑器
-26. MicroPython 智能补全
-27. 补全感知 import
-28. 函数签名提示
-29. 悬停 API 文档
-30. 代码片段补全
-31. 可搜索代码片段库
-32. 实时语法检查
-33. 问题面板
-34. 大纲与转到符号
-35. 快速打开文件
-36. 全局命令面板
-37. 项目全文搜索
-38. 转到行与行尾切换
-39. 编辑器选项
-40. 自动保存
+26. Monaco 代码编辑器
+27. MicroPython 智能补全
+28. 补全感知 import
+29. 函数签名提示
+30. 悬停 API 文档
+31. 代码片段补全
+32. 可搜索代码片段库
+33. 实时语法检查
+34. 问题面板
+35. 大纲与转到符号
+36. 快速打开文件
+37. 全局命令面板
+38. 项目全文搜索
+39. 转到行与行尾切换
+40. 编辑器选项
+41. 自动保存
 
 </details>
 
 <details>
 <summary><b>设备与模拟器（13）</b></summary>
 
-41. 内置设备模拟器
-42. 真实串口连接
-43. 分步连接进度
-44. Raw REPL 与 Raw-Paste
-45. 设备信息面板
-46. 设备文件管理器
-47. 上传当前文件
-48. 同步整个项目
-49. 备份设备文件
-50. 一键运行脚本
-51. 运行并保存为 main.py
-52. 停止、中断与软复位
-53. 交互式 REPL 终端
+42. 内置设备模拟器
+43. 真实串口连接
+44. 分步连接进度
+45. Raw REPL 与 Raw-Paste
+46. 设备信息面板
+47. 设备文件管理器
+48. 上传当前文件
+49. 同步整个项目
+50. 备份设备文件
+51. 一键运行脚本
+52. 运行并保存为 main.py
+53. 停止、中断与软复位
+54. 交互式 REPL 终端
 
 </details>
 
 <details>
 <summary><b>工具链与运行（16）</b></summary>
 
-54. 电脑端运行脚本
-55. 输出面板
-56. 固件烧录向导
-57. mip 包管理器
-58. 工具链自动检测
-59. 设置中心
-60. 完整快捷键体系
-61. 重置模拟器
-62. 退出保护与单实例
-63. MCP 连接接口
-64. MCP 配置导出与内置教程
-65. 性能优化设置
-66. 插件系统
-67. 插件权限与修复工具
-68. 插件 UI 组件库
-69. 便携版缓存清理工具
+55. 电脑端运行脚本
+56. 输出面板
+57. 固件烧录向导
+58. mip 包管理器
+59. 工具链自动检测
+60. 设置中心
+61. 完整快捷键体系
+62. 重置模拟器
+63. 退出保护与单实例
+64. MCP 连接接口
+65. MCP 配置导出与内置教程
+66. 性能优化设置
+67. 插件系统
+68. 插件权限与修复工具
+69. 插件 UI 组件库
+70. 便携版缓存清理工具
 
 </details>
 
@@ -235,7 +248,7 @@ npm run dev
 # 6. 端到端自动化测试（Playwright 驱动真实 Electron 窗口）
 npm run test:e2e
 
-# 7. 新功能测试（界面图形 / MCP / 性能 / 插件 / 系统插件，22 步）
+# 7. 新功能测试（界面图形 / MCP / 性能 / 插件 / 系统插件 / 界面风格 / 模拟器，24 步）
 npm run test:features
 ```
 
@@ -272,8 +285,8 @@ npm run cleaner
   - `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`
   - `CSC_IDENTITY_AUTO_DISCOVERY=false`（跳过代码签名探测）
 - 更新内置运行时：下载 Windows embeddable 版 Python 解压到 `runtime/python/`，在 `python313._pth` 中追加 `Lib\site-packages` 与 `import site`，再执行 `pip install --target runtime/python/Lib/site-packages esptool==4.8.1` 安装 esptool。
-- 安装包支持静默安装与自定义目录：`MicroPilot-Setup-1.3.0.exe /S /D=<安装目录>`；卸载：`"<安装目录>\Uninstall MicroPilot.exe" /S`。
-- 发布到 GitHub Releases：`GH_TOKEN=<token> npm run release:github -- --repo Asdqq12316/MicroPilot --tag v1.3.0 --name "MicroPilot 1.3.0" --body-file docs/release-notes-1.3.0.md --assets release/MicroPilot-Setup-1.3.0.exe,release/MicroPilot-Portable-1.3.0.exe,tools/MicroPilot-CacheCleaner.exe`（正式版默认不带 `--prerelease`，脚本会将其设为 Latest；支持 `--dry-run` 仅校验 Token、仓库与产物）。
+- 安装包支持静默安装与自定义目录：`MicroPilot-Setup-1.4.0.exe /S /D=<安装目录>`；卸载：`"<安装目录>\Uninstall MicroPilot.exe" /S`。
+- 发布到 GitHub Releases：`GH_TOKEN=<token> npm run release:github -- --repo Asdqq12316/MicroPilot --tag v1.4.0 --name "MicroPilot 1.4.0" --body-file docs/release-notes-1.4.0.md --assets release/MicroPilot-Setup-1.4.0.exe,release/MicroPilot-Portable-1.4.0.exe,tools/MicroPilot-CacheCleaner.exe`（正式版默认不带 `--prerelease`，脚本会将其设为 Latest；支持 `--dry-run` 仅校验 Token、仓库与产物）。
 
 ## 快捷键
 
@@ -357,9 +370,9 @@ screenshots/              界面截图（由 E2E 运行时自动截取）
 
 ## 测试
 
-`npm run test:e2e` 会启动真实 Electron 窗口，依次验证 20 个步骤：
+`npm run test:e2e` 会启动真实 Electron 窗口，依次验证 23 个步骤：
 
-欢迎页 → 连接模拟器（含进度）→ REPL → 模板项目创建 → `F5` 运行与流式输出 → 语法错误与问题面板 → 无限循环中断 → 上传 / 同步 / 备份 → 设备文件管理 → 资源管理器增删改 → 全文搜索 → 命令面板切换主题 → 快速打开 → 设置 → 帮助 → 大纲与代码片段 → 未命名文件另存为 → 断开连接，并确认渲染进程无控制台错误。测试使用隔离的临时用户数据目录，不影响正式数据；截图默认保存到 `screenshots/`。
+欢迎页 → 绚丽风格切换与截图 → 连接模拟器（含进度）→ REPL → 模板项目创建 → `F5` 运行与流式输出 → 语法错误与问题面板 → 无限循环中断 → 上传 / 同步 / 备份 → 设备文件管理 → 资源管理器增删改 → 全文搜索 → 命令面板切换主题 → 快速打开 → 设置 → 帮助 → 大纲与代码片段 → 未命名文件另存为 → 断开连接 → 绚丽风格编辑器与设置截图，并确认渲染进程无控制台错误。测试使用隔离的临时用户数据目录，不影响正式数据；截图默认保存到 `screenshots/`。
 
 同一套 E2E 也可直接测试打包后的可执行文件（`MP_E2E_SHOTS` 可把截图输出到其他目录，避免覆盖文档截图）：
 
@@ -371,12 +384,12 @@ MP_E2E_EXE=release/win-unpacked/MicroPilot.exe MP_E2E_SHOTS=/tmp/mp-shots npm ru
 MP_E2E_EXE="C:/Users/<用户名>/AppData/Local/Programs/MicroPilot/MicroPilot.exe" MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
 
 # 测试便携版（首次启动会解压到本地缓存，后续启动直接复用）
-MP_E2E_EXE=release/MicroPilot-Portable-1.3.0.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
+MP_E2E_EXE=release/MicroPilot-Portable-1.4.0.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
 ```
 
 ### 新功能测试（MCP / 性能 / 插件 / 系统插件）
 
-`npm run test:features` 共 22 步，覆盖：界面图形图片化（Logo 为已加载的图片、图标使用预渲染雪碧图、标题栏 / 活动栏 / 欢迎页无运行时 SVG）、MCP 握手与工具调用、编辑器与设备文件读写、运行代码、stdio 桥接、MCP 配置生成 / 导出 / 教程、MCP 启停与换端口、性能设置与状态栏指标、插件示例安装 / 命令 / 界面钩子（状态栏、样式、存储）/ 启停卸载、UI 组件库侧栏面板交互、文件夹安装、权限裁剪与沙箱、静态扫描拦截高风险插件、修复工具（安全模式 / 清空存储 / 禁用全部）、本地 HTTP 服务上的 zip 链接安装、系统插件 `system-thonny`（清单校验 / 不可卸载 / Thonny 模式切换 / 此电脑文件树 / 最近文件 / Thonny 欢迎页），并检查渲染进程控制台无错误。
+`npm run test:features` 共 24 步，覆盖：界面图形图片化（Logo 为已加载的图片、图标使用预渲染雪碧图、标题栏 / 活动栏 / 欢迎页无运行时 SVG）、MCP 握手与工具调用、编辑器与设备文件读写、运行代码、stdio 桥接、MCP 配置生成 / 导出 / 教程、MCP 启停与换端口、性能设置与状态栏指标、插件示例安装 / 命令 / 界面钩子（状态栏、样式、存储）/ 启停卸载、UI 组件库侧栏面板交互、文件夹安装、权限裁剪与沙箱、静态扫描拦截高风险插件、修复工具（安全模式 / 清空存储 / 禁用全部）、本地 HTTP 服务上的 zip 链接安装、系统插件 `system-thonny`（清单校验 / 不可卸载 / Thonny 模式切换 / 此电脑文件树 / 最近文件 / Thonny 欢迎页）、界面风格「专业 / 绚丽」切换与暗/亮 token 校验、内置模拟器快速断开重连后会话与 REPL 仍可用，并检查渲染进程控制台无错误。
 
 ```bash
 # 开发版
@@ -388,7 +401,7 @@ MP_FEATURE_EXE=release/win-unpacked/MicroPilot.exe node scripts/feature-test.mjs
 
 ## 数据存储与卸载
 
-- 应用设置保存在用户数据目录的 `settings.json`（主题、字体、缩进、串口波特率、自定义 Python 路径、最近项目，以及 `perfMode` / `animations` / `lintDebounce` / `watcherInterval` / `perfShowStats`、`mcpEnabled` / `mcpPort`、`pluginsDisabled` / `pluginsSafeMode` 等）。
+- 应用设置保存在用户数据目录的 `settings.json`（界面风格、主题、字体、缩进、串口波特率、自定义 Python 路径、最近项目，以及 `perfMode` / `animations` / `lintDebounce` / `watcherInterval` / `perfShowStats`、`mcpEnabled` / `mcpPort`、`pluginsDisabled` / `pluginsSafeMode` 等）。
 - 模拟器文件系统保存在用户数据目录的 `simulator_fs/`，可在设备面板「重置模拟器」一键清空。
 - 插件保存在 `plugins/`，插件私有存储在 `plugin-data/`，被隔离的损坏插件在 `plugins-quarantine/`，审计日志为 `plugin-audit.log`。
 - 卸载安装版时默认保留用户数据（设置、模拟器文件系统、插件），如需彻底清除可手动删除 `%APPDATA%\MicroPilot`。

@@ -113,8 +113,24 @@ function splashSend(payload) {
   splashWindow.webContents.send('splash:progress', payload);
 }
 
+// UI style (“professional” 专业 / “vivid” 绚丽) from the saved settings, used before the renderer
+// loads so the splash and window background already match the chosen style.
+function uiStyle() {
+  try {
+    const s = store.get();
+    return s && s.style === 'vivid' ? 'vivid' : 'professional';
+  } catch (e) {
+    return 'professional';
+  }
+}
+
+function styleBg(style) {
+  return style === 'vivid' ? '#070b12' : '#1b1b1b';
+}
+
 function createSplash() {
   startupMark('splash:create');
+  const style = uiStyle();
   splashWindow = new BrowserWindow({
     width: 660,
     height: 440,
@@ -126,7 +142,7 @@ function createSplash() {
     show: true,
     center: true,
     skipTaskbar: true,
-    backgroundColor: '#1b1b1b',
+    backgroundColor: styleBg(style),
     title: 'MicroPilot Splash',
     webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false },
   });
@@ -139,7 +155,7 @@ function createSplash() {
     if (splashWindow && !splashWindow.isDestroyed()) splashWindow.show();
     startupMark('splash:shown');
   });
-  splashWindow.loadFile(path.join(__dirname, 'splash.html'), { query: { v: app.getVersion() } });
+  splashWindow.loadFile(path.join(__dirname, 'splash.html'), { query: { v: app.getVersion(), style } });
   startupMark('splash:load-called');
 }
 
@@ -167,7 +183,7 @@ function createMainWindow() {
     minHeight: 680,
     show: false,
     frame: false,
-    backgroundColor: '#1b1b1b',
+    backgroundColor: styleBg(uiStyle()),
     title: 'MicroPilot',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

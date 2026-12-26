@@ -23,6 +23,11 @@ const ACCENTS = [
   { id: 'amber', name: '琥珀', color: '#b58a3c' },
 ];
 
+const ACCENT_COLORS = {
+  professional: { blue: '#4a7fb5', violet: '#7c6fb0', emerald: '#4f9d7a', amber: '#b58a3c' },
+  vivid: { blue: '#4d8dff', violet: '#8b5cf6', emerald: '#10b981', amber: '#f59e0b' },
+};
+
 const MCP_TOOL_NAMES = [
   'get_state', 'get_editor_text', 'set_editor_text', 'insert_editor_text', 'open_file', 'run_code', 'stop_run',
   'connect_device', 'disconnect_device', 'list_device_files', 'read_device_file', 'write_device_file',
@@ -203,6 +208,12 @@ export default function SettingsModal({
           {tab === 'appearance' && (
             <>
               <div className="set-section-title">主题与配色</div>
+              <Row label="界面风格" hint="专业：简洁中性的灰色调；绚丽：蓝色渐变、毛玻璃与圆角">
+                <div className="seg">
+                  <button className={(s.style || 'professional') === 'professional' ? 'active' : ''} onClick={() => onChange({ style: 'professional' })}>专业</button>
+                  <button className={s.style === 'vivid' ? 'active' : ''} onClick={() => onChange({ style: 'vivid' })}>绚丽</button>
+                </div>
+              </Row>
               <Row label="界面主题" hint="选择暗色、亮色，或跟随系统外观自动切换">
                 <div className="seg">
                   <button className={s.theme === 'dark' ? 'active' : ''} onClick={() => onChange({ theme: 'dark' })}><Moon size={12} /> 暗色</button>
@@ -219,7 +230,7 @@ export default function SettingsModal({
                       onClick={() => onChange({ accent: a.id })}
                       title={a.name}
                     >
-                      <span className="sw-dot" style={{ background: a.color }} />
+                      <span className="sw-dot" style={{ background: (ACCENT_COLORS[s.style === 'vivid' ? 'vivid' : 'professional'] || ACCENT_COLORS.professional)[a.id] }} />
                       <span>{a.name}</span>
                     </button>
                   ))}

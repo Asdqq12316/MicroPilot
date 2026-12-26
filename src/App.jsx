@@ -2070,11 +2070,18 @@ export default function App() {
     } catch (e) { return undefined; }
   }, []);
 
-  // apply theme / accent / zoom
+  // apply theme / style / accent / zoom
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = resolvedTheme;
-    const accents = {
+    const style = settings && settings.style === 'vivid' ? 'vivid' : 'professional';
+    root.dataset.style = style;
+    const accents = style === 'vivid' ? {
+      blue: ['#4d8dff', '77,141,255', '#38bdf8'],
+      violet: ['#8b5cf6', '139,92,246', '#a78bfa'],
+      emerald: ['#10b981', '16,185,129', '#34d399'],
+      amber: ['#f59e0b', '245,158,11', '#fbbf24'],
+    } : {
       blue: ['#4a7fb5', '74,127,181', '#4a7fb5'],
       violet: ['#7c6fb0', '124,111,176', '#7c6fb0'],
       emerald: ['#4f9d7a', '79,157,122', '#4f9d7a'],
@@ -2086,7 +2093,7 @@ export default function App() {
     root.style.setProperty('--accent-rgb', a[1]);
     root.style.setProperty('--accent-2', a[2]);
     if (settings) { try { window.api.window.setZoom(settings.uiScale || 1); } catch (e) { /* ignore */ } }
-  }, [resolvedTheme, settings && settings.accent, settings && settings.uiScale]);
+  }, [resolvedTheme, settings && settings.style, settings && settings.accent, settings && settings.uiScale]);
 
   // reduced motion / performance mode
   useEffect(() => {
