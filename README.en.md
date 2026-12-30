@@ -2,13 +2,13 @@
 
 # MicroPilot
 
-A MicroPython IDE for ESP32 / ESP8266 / RP2040 on Windows x64.
+A MicroPython IDE for ESP32 / ESP8266 / RP2040 on Windows x64 — a Thonny alternative.
 
 Windows 10 / 11 x64 · installer about 132 MB · ships with Python 3.13 and a built-in device simulator, no environment setup needed
 
 [Download 1.4.0](https://github.com/Asdqq12316/MicroPilot/releases/latest) · [Quick start](#quick-start) · [Compared with Thonny](#compared-with-thonny) · [Run from source](#run-from-source) · [中文文档](README.md)
 
-![Welcome screen](screenshots/01-welcome.png)
+![MicroPilot MicroPython IDE welcome screen](screenshots/01-welcome.png)
 
 No board required: the built-in device simulator covers connect, REPL, run, upload and file management offline.
 
@@ -280,6 +280,10 @@ MP_FEATURE_EXE=release/win-unpacked/MicroPilot.exe node scripts/feature-test.mjs
 ## Feedback
 
 Bugs and feature requests: open an [issue](https://github.com/Asdqq12316/MicroPilot/issues).
+
+## Keywords
+
+MicroPython IDE, MicroPython editor, Thonny alternative, ESP32 IDE, ESP8266 editor, RP2040, ESP32 development tool, device simulator, serial REPL, firmware flashing, mip package manager, Windows IDE, Chinese UI
 
 ## License
 
