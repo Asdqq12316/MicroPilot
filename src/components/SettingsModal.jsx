@@ -200,7 +200,7 @@ export default function SettingsModal({
     if (aiBusy) return;
     setAiBusy('test'); setAiMsg(null);
     try {
-      const res = await window.api.ai.chat({ messages: [{ role: 'user', content: 'ping' }], maxTokens: 8, timeoutMs: 20000 });
+      const res = await window.api.ai.chat({ messages: [{ role: 'user', content: 'ping' }], maxTokens: 128, timeoutMs: 30000 });
       setAiMsg({ ok: true, text: t('已连接 AI 服务') + (res && res.model ? ` · ${res.model}` : '') });
     } catch (e) {
       setAiMsg({ ok: false, text: String((e && e.message) || e) });

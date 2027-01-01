@@ -62,6 +62,7 @@ async function callJson(cfg, path, { method = 'POST', body, timeoutMs } = {}) {
     if (res.status === 401) hint = '（API Key 无效或已过期）';
     else if (res.status === 402) hint = '（账户余额不足）';
     else if (res.status === 404) hint = '（接口地址或模型不存在）';
+    else if (res.status === 422) hint = '（模型名称不存在或格式不正确，请点击「获取模型列表」选择并注意区分大小写）';
     else if (res.status === 429) hint = '（请求过于频繁）';
     const err = new Error(`AI 服务返回 ${res.status}${hint}：${msg}`);
     err.status = res.status;
@@ -88,11 +89,25 @@ async function chat({ messages, temperature, maxTokens, model, timeoutMs } = {})
   const body = { model: String(model || cfg.model), messages: msgs, stream: false };
   if (temperature != null && Number.isFinite(Number(temperature))) body.temperature = Math.max(0, Math.min(2, Number(temperature)));
   if (maxTokens) body.max_tokens = Math.max(1, Math.min(8192, Number(maxTokens)));
-  const data = await callJson(cfg, '/chat/completions', { body, timeoutMs });
-  const choice = data && data.choices && data.choices[0];
-  const text = (choice && ((choice.message && choice.message.content) || choice.text)) || '';
-  if (!text) throw new Error('AI 服务返回了空内容');
-  return { text: String(text), model: (data && data.model) || body.model, usage: (data && data.usage) || null };
+  const run = async (maxTokensValue) => {
+    const b = { ...body };
+    if (maxTokensValue) b.max_tokens = Math.max(1, Math.min(8192, Number(maxTokensValue)));
+    const data = await callJson(cfg, '/chat/completions', { body: b, timeoutMs });
+    const choice = data && data.choices && data.choices[0];
+    const text = (choice && ((choice.message && choice.message.content) || choice.text)) || '';
+    return { data, choice, text: String(text) };
+  };
+  let r = await run(body.max_tokens);
+  // 部分推理型模型会先输出思考内容；若 max_tokens 过小导致正文为空且被截断，自动放大额度重试一次
+  if (!r.text && r.choice && r.choice.finish_reason === 'length') {
+    const bigger = Math.min(8192, Math.max(256, (Number(body.max_tokens) || 64) * 4));
+    if (bigger > (Number(body.max_tokens) || 0)) r = await run(bigger);
+  }
+  if (!r.text) {
+    const cut = r.choice && r.choice.finish_reason === 'length';
+    throw new Error('AI 服务返回了空内容' + (cut ? '（输出被 max_tokens 截断，思考型模型会先输出推理内容，请增大 max_tokens 或更换模型）' : ''));
+  }
+  return { text: r.text, model: (r.data && r.data.model) || body.model, usage: (r.data && r.data.usage) || null };
 }
 
 async function complete({ prefix, suffix, language, model } = {}) {
@@ -105,7 +120,7 @@ async function complete({ prefix, suffix, language, model } = {}) {
   const res = await chat({
     messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
     temperature: 0.2,
-    maxTokens: 120,
+    maxTokens: 320,
     model,
   });
   const text = res.text.replace(/^```[a-zA-Z]*\s*/, '').replace(/```\s*$/, '');

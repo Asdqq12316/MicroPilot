@@ -21,10 +21,10 @@
 
 - 定位：2.0 基线的最后一个测试版（预发布），也是 2.0 基线功能最完整的一版：修复旋转加载动画、编辑器更丝滑、新建空白工程、在设备上直接创建文件、OpenAI 兼容的 AI 助手与行内补全、Thonny 模式双窗格文件管理（此电脑 + 设备文件）、模拟器与串口连接入口对等、动效等级滑条（1–10 级）、全界面 10 种语言（首次启动选择，闪屏同步显示所选语言）、README 支持 10 种语言、启动速度进一步优化。功能清单 80 项，新功能测试 25 步，端到端测试 23 步。
 - 发布说明：[`docs/release-notes-2.3.0-beta.md`](../docs/release-notes-2.3.0-beta.md)。
-- 源码：仓库根目录（对应提交 `b03ebcd`）。
+- 源码：仓库根目录（对应提交 `6cf9e4b`）。
 - 安装包：
-  - `MicroPilot-Setup-2.3.0-beta.exe` — 138,778,685 字节，SHA-256 `cd14452ef586e476d9dd9eea80c63b55b5dafa4a1352bf60c833d519d8af44eb`
-  - `MicroPilot-Portable-2.3.0-beta.exe` — 179,290,913 字节，SHA-256 `9ec759b1b9de48726d2fc045ad871bfdeeaac94dc3237bd413c544721bda44ac`
+  - `MicroPilot-Setup-2.3.0-beta.exe` — 138,778,761 字节，SHA-256 `cc286250719878a8fc4afb60d932cbd36b734657b429c4f350177bee52626ec1`
+  - `MicroPilot-Portable-2.3.0-beta.exe` — 179,291,287 字节，SHA-256 `5fb2eb952663f1c660ea5d7a7882487592f65c53b7b1fd69cfd3daf5d44701a8`
 - 下载：<https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.3.0-beta>
 - 备注：预发布版本，仅用于 2.0 基线收尾验证；2.0 基线后续将进入 2.x 正式版开发。
 

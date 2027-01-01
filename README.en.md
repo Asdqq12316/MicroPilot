@@ -90,7 +90,7 @@ The installer is not code-signed, so Windows SmartScreen may show "Windows prote
 - Smoother editor: scrolling, caret blinking and smooth caret animation follow the motion level.
 - New "New blank project" (welcome page, File menu, command palette) that creates only an empty `main.py`.
 - Create files directly on the device from the device panel and the Thonny device file pane; the new file opens for editing right away.
-- New AI assistant panel and AI inline completion (OpenAI-compatible; cloud or local services such as Ollama; Anthropic API not supported). New Settings → AI page: base URL, API key, model, fetch models, test connection, inline completion toggle and timeout.
+- New AI assistant panel and AI inline completion (OpenAI-compatible; cloud or local services such as Ollama; Anthropic API not supported). New Settings → AI page: base URL, API key, model, fetch models, test connection, inline completion toggle and timeout, plus a one-click preset for local Ollama; reasoning models are supported (test connection and completion automatically retry with a larger token budget when output is truncated).
 - Thonny-style file logic is now a split pane: "This PC" file tree and current folder on top, "Device files" pane below (new file / new folder / upload current file / run / download and open / rename / delete).
 - In the disconnected device page, REPL placeholder and Thonny welcome page, the built-in simulator and serial device entries have equal weight.
 - New 1–10 "Motion level" slider under Settings → Performance to trade performance for smooth animation.

@@ -8,8 +8,8 @@
 
 | 文件 | 大小 | 说明 |
 | --- | --- | --- |
-| `MicroPilot-Setup-2.3.0-beta.exe` | 138,778,685 字节（约 132 MB） | Windows 安装包（NSIS，x64）：可自选安装目录，创建桌面与开始菜单快捷方式 |
-| `MicroPilot-Portable-2.3.0-beta.exe` | 179,290,913 字节（约 171 MB） | 便携单文件版：无需安装，首次启动解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`，之后启动直接复用缓存 |
+| `MicroPilot-Setup-2.3.0-beta.exe` | 138,778,761 字节（约 132 MB） | Windows 安装包（NSIS，x64）：可自选安装目录，创建桌面与开始菜单快捷方式 |
+| `MicroPilot-Portable-2.3.0-beta.exe` | 179,291,287 字节（约 171 MB） | 便携单文件版：无需安装，首次启动解压到 `%LOCALAPPDATA%\MicroPilotPortable\app`，之后启动直接复用缓存 |
 | `MicroPilot-CacheCleaner.exe` | 72,080 字节 | 便携版缓存清理工具：一键清除 `%LOCALAPPDATA%\MicroPilotPortable`，支持 `/S` 静默模式 |
 
 两个主产物均自带 Electron 运行时、便携 Python 3.13.14、esptool 4.8.1、设备模拟器、语法检查脚本与 MCP stdio 桥接脚本，**无需安装 Python / Node.js 等任何前置环境**。安装包未做商业代码签名，首次运行 SmartScreen 提示时选择「更多信息 → 仍要运行」即可。
@@ -42,6 +42,7 @@
 - 新增 **AI 行内代码补全**（类似 VS Code 的 AI 补全）：在编辑器中输入时请求 AI 服务并以幽灵文本给出补全建议，`Tab` 接受、`Esc` 忽略。
 - 设置新增「AI 助手」页：启用开关、OpenAI 兼容服务地址、API Key、模型、获取模型列表、测试连接、行内补全开关与请求超时；API Key 仅保存在本机设置文件。
 - **仅支持 OpenAI 兼容接口**（`/chat/completions` 与 `/models`），**不支持 Anthropic 接口**；服务地址指向 Anthropic 时会被明确拒绝。可连接任意 OpenAI 兼容云端服务，或本地服务（如 Ollama `http://127.0.0.1:11434/v1`）。
+- 兼容推理型模型：测试连接与行内补全在输出被截断时会自动放大 token 额度重试；模型名区分大小写，返回 422 时会提示从模型列表中选择。
 
 ### 6. Thonny 风格文件管理（双窗格）
 
@@ -91,6 +92,6 @@
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `MicroPilot-Setup-2.3.0-beta.exe` | `cd14452ef586e476d9dd9eea80c63b55b5dafa4a1352bf60c833d519d8af44eb` |
-| `MicroPilot-Portable-2.3.0-beta.exe` | `9ec759b1b9de48726d2fc045ad871bfdeeaac94dc3237bd413c544721bda44ac` |
+| `MicroPilot-Setup-2.3.0-beta.exe` | `cc286250719878a8fc4afb60d932cbd36b734657b429c4f350177bee52626ec1` |
+| `MicroPilot-Portable-2.3.0-beta.exe` | `5fb2eb952663f1c660ea5d7a7882487592f65c53b7b1fd69cfd3daf5d44701a8` |
 | `MicroPilot-CacheCleaner.exe` | `63f83ddc846918156ce4eb3245f348eab95f4ff8212b2248333fe0970d783203` |
