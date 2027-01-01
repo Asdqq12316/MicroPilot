@@ -795,7 +795,12 @@ try {
     }
     await main.locator('.dfh-actions .icon-btn[title="新建设备文件"]').click();
     await main.waitForSelector('.modal input.input');
+    // PromptModal 会在挂载 30ms 后按扩展名设置选区，等它完成后再填写，避免选区竞争把值拼成 .py.py
+    await main.waitForTimeout(180);
     await main.locator('.modal input.input').fill('/auto_new.py');
+    await main.waitForTimeout(80);
+    const typedPath = await main.locator('.modal input.input').inputValue();
+    if (typedPath !== '/auto_new.py') throw new Error('device file path input mismatch: ' + typedPath);
     await main.locator('.modal-foot .btn.primary').click();
     await main.waitForFunction(() => document.body.innerText.includes('已在设备上创建 /auto_new.py'), null, { timeout: 15000 });
     await main.waitForTimeout(900);
