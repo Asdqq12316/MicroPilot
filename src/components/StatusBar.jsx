@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Cpu, Folder, AlertCircle, CheckCircle2, AlertTriangle, Square, Play, Wifi, Activity, Puzzle,
 } from '../lib/icons';
+import { t } from '../i18n';
 
 function fmtUptime(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -31,12 +32,12 @@ export default function StatusBar({
   }, [showPerf]);
 
   const st = deviceState.status;
-  const devLabel = st === 'connected' ? (deviceState.label || '已连接') : (st === 'connecting' ? '正在连接…' : '未连接设备');
-  const lang = activeTab ? (/\.py$|\.mpy$/i.test(activeTab.name) ? 'MicroPython' : '纯文本') : 'MicroPython';
+  const devLabel = st === 'connected' ? (deviceState.label || t('已连接')) : (st === 'connecting' ? t('正在连接…') : t('未连接设备'));
+  const lang = activeTab ? (/\.py$|\.mpy$/i.test(activeTab.name) ? 'MicroPython' : t('纯文本')) : 'MicroPython';
 
   return (
     <footer className="statusbar">
-      <button className={`status-item ${st === 'connected' ? 'connected' : st === 'connecting' ? 'connecting' : ''}`} onClick={onDeviceClick} title="设备状态（点击打开设备面板）">
+      <button className={`status-item ${st === 'connected' ? 'connected' : st === 'connecting' ? 'connecting' : ''}`} onClick={onDeviceClick} title={t('设备状态（点击打开设备面板）')}>
         <span className={`status-dot ${st === 'connected' ? 'on' : st === 'connecting' ? 'connecting' : ''}`} />
         <Cpu size={12} />
         <span>{devLabel}</span>
@@ -46,9 +47,9 @@ export default function StatusBar({
           <Folder size={12} /> <span>{project.name}</span>
         </span>
       )}
-      <button className={`status-item ${problemCount ? 'has-err' : ''}`} onClick={onProblemsClick} title="查看问题面板">
+      <button className={`status-item ${problemCount ? 'has-err' : ''}`} onClick={onProblemsClick} title={t('查看问题面板')}>
         {problemCount ? <AlertCircle size={12} /> : <CheckCircle2 size={12} />}
-        <span>{problemCount ? `${problemCount} 个错误` : '无问题'}</span>
+        <span>{problemCount ? t('{n} 个错误', { n: problemCount }) : t('无问题')}</span>
         {warningCount > 0 && <span className="sb-warn"><AlertTriangle size={11} /> {warningCount}</span>}
       </button>
       {progress && (
@@ -60,7 +61,7 @@ export default function StatusBar({
         </span>
       )}
       {running && (
-        <button className="status-stop" onClick={onStop} title="停止运行 (Ctrl+F2)"><Square size={10} /> 停止运行</button>
+        <button className="status-stop" onClick={onStop} title={t('停止运行 (Ctrl+F2)')}><Square size={10} /> {t('停止运行')}</button>
       )}
 
       {pluginItems.map((it) => (
@@ -77,27 +78,27 @@ export default function StatusBar({
       <span className="status-spacer" />
 
       {perf && (
-        <span className="status-item perf-stats" title="性能指标：渲染进程 JS 堆内存 · 界面运行时长（每 2 秒刷新）">
+        <span className="status-item perf-stats" title={t('性能指标：渲染进程 JS 堆内存 · 界面运行时长（每 2 秒刷新）')}>
           <Activity size={11} /> <span>{perf.mb != null ? `${perf.mb} MB` : '—'} · {fmtUptime(perf.up)}</span>
         </span>
       )}
       {running && (
-        <span className="status-item accent"><Play size={11} /> <span>{running.kind === 'device' ? '设备运行中' : '电脑运行中'}</span></span>
+        <span className="status-item accent"><Play size={11} /> <span>{running.kind === 'device' ? t('设备运行中') : t('电脑运行中')}</span></span>
       )}
       {activeTab && (
         <>
-          <span className="status-item" title="光标位置">行 {cursor.line}，列 {cursor.col}</span>
-          <span className="status-item" title="缩进">空格: {settings.tabSize}</span>
+          <span className="status-item" title={t('光标位置')}>{t('行 {line}，列 {col}', { line: cursor.line, col: cursor.col })}</span>
+          <span className="status-item" title={t('缩进')}>{t('空格: {n}', { n: settings.tabSize })}</span>
         </>
       )}
-      <span className="status-item" title="编码">UTF-8</span>
+      <span className="status-item" title={t('编码')}>UTF-8</span>
       {activeTab && (
-        <button className="status-item" onClick={onToggleEol} title="点击切换行尾序列 (LF / CRLF)">
+        <button className="status-item" onClick={onToggleEol} title={t('点击切换行尾序列 (LF / CRLF)')}>
           {activeTab.eol || 'LF'}
         </button>
       )}
-      <span className="status-item" title="语言模式">{lang}</span>
-      <button className="status-item" onClick={onZoomReset} title="点击重置界面缩放 (Ctrl+0)">
+      <span className="status-item" title={t('语言模式')}>{lang}</span>
+      <button className="status-item" onClick={onZoomReset} title={t('点击重置界面缩放 (Ctrl+0)')}>
         {Math.round((settings.uiScale || 1) * 100)}%
       </button>
       {toolchain && toolchain.python && toolchain.python.available && (

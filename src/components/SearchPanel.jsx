@@ -3,6 +3,7 @@ import {
   Search, CaseSensitive, WholeWord, Regex, ChevronDown, ChevronRight, Loader2, FolderSearch, FileText,
 } from '../lib/icons';
 import { EmptyState } from './ui';
+import { t } from '../i18n';
 
 export default function SearchPanel({ project, onOpenResult }) {
   const [query, setQuery] = useState('');
@@ -50,7 +51,7 @@ export default function SearchPanel({ project, onOpenResult }) {
   if (!project) {
     return (
       <div className="side-pad">
-        <EmptyState icon={FolderSearch} title="打开项目后即可搜索">
+        <EmptyState icon={FolderSearch} title={t('打开项目后即可搜索')}>
           支持大小写敏感、全词匹配与正则表达式，结果按文件分组展示，点击即可跳转到对应位置。
         </EmptyState>
       </div>
@@ -67,7 +68,7 @@ export default function SearchPanel({ project, onOpenResult }) {
           <input
             ref={inputRef}
             className="search-input"
-            placeholder="在项目中搜索…"
+            placeholder={t('在项目中搜索…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') runSearch(query, { caseSensitive, wholeWord, regex }); }}
@@ -76,9 +77,9 @@ export default function SearchPanel({ project, onOpenResult }) {
           {busy && <Loader2 size={13} className="spin" />}
         </div>
         <div className="search-opts">
-          <button className={`icon-btn sm ${caseSensitive ? 'active' : ''}`} title="区分大小写" onClick={() => setCaseSensitive((v) => !v)}><CaseSensitive size={14} /></button>
-          <button className={`icon-btn sm ${wholeWord ? 'active' : ''}`} title="全词匹配" onClick={() => setWholeWord((v) => !v)}><WholeWord size={14} /></button>
-          <button className={`icon-btn sm ${regex ? 'active' : ''}`} title="使用正则表达式" onClick={() => setRegex((v) => !v)}><Regex size={14} /></button>
+          <button className={`icon-btn sm ${caseSensitive ? 'active' : ''}`} title={t('区分大小写')} onClick={() => setCaseSensitive((v) => !v)}><CaseSensitive size={14} /></button>
+          <button className={`icon-btn sm ${wholeWord ? 'active' : ''}`} title={t('全词匹配')} onClick={() => setWholeWord((v) => !v)}><WholeWord size={14} /></button>
+          <button className={`icon-btn sm ${regex ? 'active' : ''}`} title={t('使用正则表达式')} onClick={() => setRegex((v) => !v)}><Regex size={14} /></button>
           <span className="grow" />
           <span className="search-sum">
             {res && !res.error ? `${total} 个结果 · 扫描 ${res.filesScanned} 个文件 · ${res.elapsed} ms` : ''}
@@ -90,10 +91,10 @@ export default function SearchPanel({ project, onOpenResult }) {
 
       <div className="search-results">
         {!res && !busy && (
-          <div className="side-hint">输入关键词后自动搜索项目内的文本文件。</div>
+          <div className="side-hint">{t('输入关键词后自动搜索项目内的文本文件。')}</div>
         )}
         {res && !res.error && total === 0 && !busy && (
-          <EmptyState icon={Search} title="没有找到匹配项">换个关键词，或调整大小写 / 全词 / 正则选项。</EmptyState>
+          <EmptyState icon={Search} title={t('没有找到匹配项')}>{t('换个关键词，或调整大小写 / 全词 / 正则选项。')}</EmptyState>
         )}
         {groups.map((g) => {
           const isCollapsed = collapsed.has(g.file);

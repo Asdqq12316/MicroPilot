@@ -6,6 +6,7 @@ import {
 import { Modal, ProgressBar, Logo } from './ui';
 import { FEATURE_GROUPS, FEATURE_COUNT } from '../data/features';
 import { SHORTCUT_GROUPS } from '../lib/shortcuts';
+import { t } from '../i18n';
 
 // ---------------------------------------------------------------------------
 // Serial port picker (driven by the main process when Web Serial requests a port)
@@ -14,15 +15,15 @@ export function SerialPickerModal({ ports, onPick, onCancel }) {
   const [selected, setSelected] = useState(null);
   return (
     <Modal
-      title="选择串口设备"
+      title={t('选择串口设备')}
       icon={Usb}
       size="sm"
       onClose={onCancel}
       footer={(
         <>
-          <button className="btn" onClick={onCancel}>取消</button>
+          <button className="btn" onClick={onCancel}>{t('取消')}</button>
           <button className="btn primary" disabled={!selected} onClick={() => selected && onPick(selected.portId)}>
-            <Usb size={14} /> 连接所选设备
+            <Usb size={14} /> {t('连接所选设备')}
           </button>
         </>
       )}
@@ -30,7 +31,7 @@ export function SerialPickerModal({ ports, onPick, onCancel }) {
       {!ports.length ? (
         <div className="callout warn">
           <AlertTriangle size={15} />
-          <div>没有检测到可用串口。请确认开发板已通过 USB 连接，并安装了对应的串口驱动（ESP32 常见为 CP210x / CH340）。</div>
+          <div>{t('没有检测到可用串口。请确认开发板已通过 USB 连接，并安装了对应的串口驱动（ESP32 常见为 CP210x / CH340）。')}</div>
         </div>
       ) : (
         <div className="port-list">
@@ -38,9 +39,9 @@ export function SerialPickerModal({ ports, onPick, onCancel }) {
             <button key={p.portId} className={`port-row ${selected && selected.portId === p.portId ? 'active' : ''}`} onClick={() => setSelected(p)} onDoubleClick={() => onPick(p.portId)}>
               <span className="port-icon"><Usb size={16} /></span>
               <span className="port-text">
-                <b>{p.displayName || p.portName || '串口设备'}</b>
+                <b>{p.displayName || p.portName || t('串口设备')}</b>
                 <small>
-                  {[p.manufacturer, p.vendorId ? `VID:${p.vendorId}` : '', p.productId ? `PID:${p.productId}` : ''].filter(Boolean).join(' · ') || '串口设备'}
+                  {[p.manufacturer, p.vendorId ? `VID:${p.vendorId}` : '', p.productId ? `PID:${p.productId}` : ''].filter(Boolean).join(' · ') || t('串口设备')}
                 </small>
               </span>
               {selected && selected.portId === p.portId && <CheckCircle2 size={15} className="port-check" />}
@@ -132,7 +133,7 @@ export function FlashModal({ onClose, onToast }) {
 
   return (
     <Modal
-      title="固件烧录向导"
+      title={t('固件烧录向导')}
       icon={Flame}
       size="lg"
       onClose={close}
@@ -140,11 +141,11 @@ export function FlashModal({ onClose, onToast }) {
       footer={(
         <>
           <span className="foot-left">基于 esptool，适用于 ESP32 / ESP32-S3 / ESP32-C3 / ESP8266 等</span>
-          <button className="btn" onClick={close}>关闭</button>
+          <button className="btn" onClick={close}>{t('关闭')}</button>
           {flashing ? (
-            <button className="btn danger" onClick={cancel}><Square size={13} /> 取消烧录</button>
+            <button className="btn danger" onClick={cancel}><Square size={13} /> {t('取消烧录')}</button>
           ) : (
-            <button className="btn primary" onClick={start} disabled={!firmwarePath || !port}><Flame size={14} /> 开始烧录</button>
+            <button className="btn primary" onClick={start} disabled={!firmwarePath || !port}><Flame size={14} /> {t('开始烧录')}</button>
           )}
         </>
       )}
@@ -154,10 +155,10 @@ export function FlashModal({ onClose, onToast }) {
         <div>烧录会覆盖设备上的固件与文件。请先备份重要脚本；烧录过程中不要断开 USB 连接。</div>
       </div>
       <div className="field">
-        <div className="field-label">固件文件 (.bin)</div>
+        <div className="field-label">{t('固件文件 (.bin)')}</div>
         <div className="row-gap">
           <input className="input mono" value={firmwarePath} placeholder="选择 MicroPython 固件，例如 ESP32_GENERIC-20240602-v1.23.0.bin" readOnly />
-          <button className="btn" onClick={chooseFirmware} disabled={flashing}><FolderIcon size={13} /> 选择固件</button>
+          <button className="btn" onClick={chooseFirmware} disabled={flashing}><FolderIcon size={13} /> {t('选择固件')}</button>
         </div>
       </div>
       <div className="form-row">
@@ -165,18 +166,18 @@ export function FlashModal({ onClose, onToast }) {
           <div className="field-label">
             串口
             <button className="link-btn" onClick={loadPorts} disabled={flashing || loadingPorts}>
-              <RefreshCw size={11} className={loadingPorts ? 'spin' : ''} /> 刷新
+              <RefreshCw size={11} className={loadingPorts ? 'spin' : ''} /> {t('刷新')}
             </button>
           </div>
           <select className="select" value={port} onChange={(e) => setPort(e.target.value)} disabled={flashing}>
-            {!ports.length && <option value="">{loadingPorts ? '正在检测串口…' : '未检测到串口'}</option>}
+            {!ports.length && <option value="">{loadingPorts ? t('正在检测串口…') : t('未检测到串口')}</option>}
             {ports.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </div>
         <div className="field">
-          <div className="field-label">芯片型号</div>
+          <div className="field-label">{t('芯片型号')}</div>
           <select className="select" value={chip} onChange={(e) => setChip(e.target.value)} disabled={flashing}>
-            <option value="auto">自动检测</option>
+            <option value="auto">{t('自动检测')}</option>
             <option value="esp32">ESP32</option>
             <option value="esp32s2">ESP32-S2</option>
             <option value="esp32s3">ESP32-S3</option>
@@ -189,16 +190,16 @@ export function FlashModal({ onClose, onToast }) {
       </div>
       <div className="form-row">
         <div className="field">
-          <div className="field-label">波特率</div>
+          <div className="field-label">{t('波特率')}</div>
           <select className="select" value={baud} onChange={(e) => setBaud(Number(e.target.value))} disabled={flashing}>
             {[115200, 230400, 460800, 921600].map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
         </div>
         <div className="field">
-          <div className="field-label">烧录选项</div>
+          <div className="field-label">{t('烧录选项')}</div>
           <label className="check-row" style={{ height: 32 }}>
             <input type="checkbox" checked={erase} onChange={(e) => setErase(e.target.checked)} disabled={flashing} />
-            烧录前整片擦除 Flash（清除全部数据）
+            {t('烧录前整片擦除 Flash（清除全部数据）')}
           </label>
         </div>
       </div>
@@ -280,7 +281,7 @@ export function MipModal({ device, connected, onClose, onToast }) {
 
   return (
     <Modal
-      title="mip 包管理器"
+      title={t('mip 包管理器')}
       icon={Package}
       size="lg"
       onClose={close}
@@ -288,9 +289,9 @@ export function MipModal({ device, connected, onClose, onToast }) {
       footer={(
         <>
           <span className="foot-left">通过设备固件内置的 mip 从 micropython-lib 安装</span>
-          <button className="btn" onClick={close} disabled={installing}>关闭</button>
+          <button className="btn" onClick={close} disabled={installing}>{t('关闭')}</button>
           <button className="btn primary" onClick={install} disabled={installing || !connected || !target}>
-            {installing ? <span className="btn-spin" /> : <Package size={14} />} {installing ? '正在安装…' : '安装到设备'}
+            {installing ? <span className="btn-spin" /> : <Package size={14} />} {installing ? t('正在安装…') : t('安装到设备')}
           </button>
         </>
       )}
@@ -301,7 +302,7 @@ export function MipModal({ device, connected, onClose, onToast }) {
           <div>安装 mip 包需要设备保持连接（内置模拟器也支持安装，但模拟器无网络时会提示失败）。请先在「设备」面板连接设备。</div>
         </div>
       )}
-      <div className="field-label">常用 MicroPython 包</div>
+      <div className="field-label">{t('常用 MicroPython 包')}</div>
       <div className="mip-grid">
         {MIP_PACKAGES.map((p) => (
           <button key={p.name} className={`mip-card ${pkg === p.name ? 'active' : ''}`} onClick={() => setPkg(p.name)} disabled={installing}>
@@ -311,7 +312,7 @@ export function MipModal({ device, connected, onClose, onToast }) {
         ))}
       </div>
       <div className="field" style={{ marginTop: 14 }}>
-        <div className="field-label">自定义包名 / 包 URL</div>
+        <div className="field-label">{t('自定义包名 / 包 URL')}</div>
         <input
           className="input mono"
           placeholder="例如 micropython-ssd1306 或 github:org/repo"
@@ -353,21 +354,21 @@ export function HelpModal({ initialTab = 'features', info, onClose }) {
   }, []);
   return (
     <Modal
-      title="帮助中心"
+      title={t('帮助中心')}
       icon={Info}
       size="xl"
       onClose={onClose}
       headExtra={(
         <div className="help-tabs">
-          <button className={tab === 'features' ? 'active' : ''} onClick={() => setTab('features')}><Sparkles size={13} /> 功能清单</button>
-          <button className={tab === 'shortcuts' ? 'active' : ''} onClick={() => setTab('shortcuts')}><Keyboard size={13} /> 快捷键</button>
-          <button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}><Info size={13} /> 关于</button>
+          <button className={tab === 'features' ? 'active' : ''} onClick={() => setTab('features')}><Sparkles size={13} /> {t('功能清单')}</button>
+          <button className={tab === 'shortcuts' ? 'active' : ''} onClick={() => setTab('shortcuts')}><Keyboard size={13} /> {t('快捷键')}</button>
+          <button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}><Info size={13} /> {t('关于')}</button>
         </div>
       )}
       footer={(
         <>
           <span className="foot-left">MicroPilot v{info && info.version} · 共 {total} 项实用功能</span>
-          <button className="btn primary" onClick={onClose}>关闭</button>
+          <button className="btn primary" onClick={onClose}>{t('关闭')}</button>
         </>
       )}
     >
@@ -423,12 +424,12 @@ export function HelpModal({ initialTab = 'features', info, onClose }) {
             <Logo size={52} />
             <div>
               <h2>MicroPilot</h2>
-              <p>现代化 MicroPython 集成开发环境 · v{info && info.version}</p>
+              <p>{t('现代化 MicroPython 集成开发环境')} · v{info && info.version}</p>
             </div>
           </div>
           <div className="about-grid">
             <div className="about-card">
-              <b>核心能力</b>
+              <b>{t('核心能力')}</b>
               <ul>
                 <li>Monaco 编辑器内核，内置 MicroPython 模块 / 类 / 函数补全、签名提示与悬停文档</li>
                 <li>Raw REPL 与 Raw-Paste 高速传输，内置真实协议级设备模拟器</li>
@@ -437,7 +438,7 @@ export function HelpModal({ initialTab = 'features', info, onClose }) {
               </ul>
             </div>
             <div className="about-card">
-              <b>运行环境</b>
+              <b>{t('运行环境')}</b>
               <ul>
                 <li>Electron {info && info.electron}</li>
                 <li>Node.js {info && info.node}</li>

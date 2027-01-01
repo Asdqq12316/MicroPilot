@@ -6,6 +6,7 @@ import {
 import { EDITOR_THEME } from '../monaco';
 import { languageOf, fileKind } from '../lib/monacoUtil';
 import { relativeTo } from '../lib/format';
+import { t } from '../i18n';
 
 function TabIcon({ tab }) {
   if (tab.kind === 'device') return <Cpu size={14} />;
@@ -72,8 +73,19 @@ export default function EditorArea({
 
   const options = useMemo(() => {
     const perf = !!settings.perfMode;
-    const motion = !perf && settings.animations !== false;
+    const level = Math.max(1, Math.min(10, Number(settings.motion) || (settings.animations === false ? 1 : 7)));
+    const motion = !perf && level > 1;
+    const silky = level >= 6;
     return {
+      inlineSuggest: { enabled: !!settings.aiInlineComplete && settings.aiEnabled !== false },
+      smoothScrolling: motion,
+      scrollPredominantAxis: false,
+      mouseWheelScrollSensitivity: silky ? 1.15 : 1,
+      fastScrollSensitivity: 5,
+      cursorBlinking: level <= 1 ? 'solid' : (silky ? 'smooth' : 'blink'),
+      cursorSmoothCaretAnimation: level <= 1 ? 'off' : (silky ? 'on' : 'explicit'),
+      scrollbar: { verticalScrollbarSize: 11, horizontalScrollbarSize: 11, useShadows: false, alwaysConsumeMouseWheel: false },
+      stickyScroll: { enabled: !!settings.stickyScroll && !perf, maxLineCount: 5 },
       fontSize: settings.fontSize,
       lineHeight: Math.round(settings.fontSize * 1.68),
       fontFamily: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace",
@@ -83,12 +95,8 @@ export default function EditorArea({
       detectIndentation: false,
       wordWrap: settings.wordWrap ? 'on' : 'off',
       minimap: { enabled: !!settings.minimap && !perf, renderCharacters: false, maxColumn: 90, size: 'proportional' },
-      stickyScroll: { enabled: !!settings.stickyScroll && !perf },
       automaticLayout: true,
       scrollBeyondLastLine: false,
-      smoothScrolling: motion,
-      cursorBlinking: motion ? 'smooth' : 'solid',
-      cursorSmoothCaretAnimation: motion ? 'on' : 'off',
       cursorWidth: 2,
       renderLineHighlight: perf ? 'line' : 'all',
       roundedSelection: !perf,
@@ -103,13 +111,11 @@ export default function EditorArea({
       wordBasedSuggestions: 'off',
       suggest: { showWords: false, preview: true, filterGraceful: true, localityBonus: true },
       parameterHints: { enabled: settings.parameterHints, cycle: true },
-      scrollbar: { verticalScrollbarSize: 11, horizontalScrollbarSize: 11, useShadows: false },
       fixedOverflowWidgets: true,
       renderWhitespace: 'selection',
       unicodeHighlight: { ambiguousCharacters: false, nonBasicASCII: false },
       stickyTabStops: false,
       overviewRulerBorder: false,
-      scrollbarSlider: undefined,
     };
   }, [settings]);
 
@@ -126,7 +132,7 @@ export default function EditorArea({
 
   const crumbs = useMemo(() => {
     if (!activeTab) return [];
-    if (activeTab.kind === 'device') return ['设备', activeTab.devicePath.replace(/^\//, '')];
+    if (activeTab.kind === 'device') return [t('设备'), activeTab.devicePath.replace(/^\//, '')];
     if (activeTab.kind === 'untitled' || !project || !activeTab.path) return [activeTab.name];
     const rel = relativeTo(project.path, activeTab.path);
     return [project.name, ...rel.split('/')];
@@ -150,26 +156,26 @@ export default function EditorArea({
                 onClick={() => onTabClick(tab.id)}
                 onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onTabClose(tab.id); } }}
                 onContextMenu={(e) => onTabContextMenu(e, tab)}
-                title={tab.kind === 'device' ? `设备文件 ${tab.devicePath}` : (tab.path || tab.name)}
+                title={tab.kind === 'device' ? t('设备文件 {path}', { path: tab.devicePath }) : (tab.path || tab.name)}
               >
                 <span className="tab-icon"><TabIcon tab={tab} /></span>
                 <span className="tab-name">{tab.name}</span>
-                {probs > 0 && <span className="tab-prob" title={`${probs} 个问题`} />}
+                {probs > 0 && <span className="tab-prob" title={t('{n} 个问题', { n: probs })} />}
                 {tab.dirty ? (
                   <>
                     <span className="tab-dirty-mark"><span className="tab-dot" /></span>
-                    <button className="tab-close" title="关闭 (Ctrl+W)" onClick={(e) => { e.stopPropagation(); onTabClose(tab.id); }}><X size={13} /></button>
+                    <button className="tab-close" title={t('关闭 (Ctrl+W)')} onClick={(e) => { e.stopPropagation(); onTabClose(tab.id); }}><X size={13} /></button>
                   </>
                 ) : (
-                  <button className="tab-close" title="关闭 (Ctrl+W)" onClick={(e) => { e.stopPropagation(); onTabClose(tab.id); }}><X size={13} /></button>
+                  <button className="tab-close" title={t('关闭 (Ctrl+W)')} onClick={(e) => { e.stopPropagation(); onTabClose(tab.id); }}><X size={13} /></button>
                 )}
               </div>
             );
           })}
         </div>
         <div className="tab-actions">
-          <button className="icon-btn sm" title="在设备上运行 (F5)" disabled={!activeTab} onClick={onRun}><Play size={14} /></button>
-          <button className="icon-btn sm" title="保存 (Ctrl+S)" disabled={!activeTab || !activeTab.dirty} onClick={onSave}><Save size={14} /></button>
+          <button className="icon-btn sm" title={t('在设备上运行 (F5)')} disabled={!activeTab} onClick={onRun}><Play size={14} /></button>
+          <button className="icon-btn sm" title={t('保存 (Ctrl+S)')} disabled={!activeTab || !activeTab.dirty} onClick={onSave}><Save size={14} /></button>
         </div>
       </div>
 
@@ -184,13 +190,13 @@ export default function EditorArea({
           {symbolAtCursor && (
             <>
               <span className="sep"><ChevronRight size={12} /></span>
-              <span className="crumb symbol" onClick={() => onReveal && onReveal(symbolAtCursor.line, 1)} title="点击跳转到该符号">
-                {symbolAtCursor.kind === 'class' ? '类 ' : symbolAtCursor.kind === 'var' ? '变量 ' : '函数 '}{symbolAtCursor.name}
+              <span className="crumb symbol" onClick={() => onReveal && onReveal(symbolAtCursor.line, 1)} title={t('点击跳转到该符号')}>
+                {t(symbolAtCursor.kind === 'class' ? '类' : symbolAtCursor.kind === 'var' ? '变量' : '函数')} {symbolAtCursor.name}
               </span>
             </>
           )}
           <span className="grow" />
-          {activeTab.kind === 'device' && <span className="chip accent"><Cpu size={11} /> 设备文件 · 保存时写回设备</span>}
+          {activeTab.kind === 'device' && <span className="chip accent"><Cpu size={11} /> {t('设备文件 · 保存时写回设备')}</span>}
           {activeTab.eol === 'CRLF' && <span className="chip">CRLF</span>}
         </div>
       )}
@@ -205,7 +211,7 @@ export default function EditorArea({
             onChange={(v) => onChangeRef.current(activeTab.id, v == null ? '' : v)}
             onMount={handleMount}
             options={options}
-            loading={<div className="editor-loading"><span className="spinner" /> 正在加载编辑器内核…</div>}
+            loading={<div className="editor-loading"><span className="spinner" /> {t('正在加载编辑器内核…')}</div>}
           />
         ) : emptyState}
       </div>

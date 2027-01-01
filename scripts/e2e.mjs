@@ -64,15 +64,25 @@ const waitBody = async (needle, timeout = 15000) => {
   await main.waitForFunction((needle) => document.body.innerText.includes(needle), needle, { timeout });
 };
 
-try {
+const acceptLanguage = async () => {
+  await main.waitForFunction(() => !!document.querySelector('.lang-picker') || !!document.querySelector('.app-shell'), null, { timeout: 30000 });
+  if (await main.locator('.lang-picker').count()) {
+    const n = await main.locator('.lp-item').count();
+    if (n < 10) throw new Error('language picker should list 10 languages, got ' + n);
+    await main.locator('[data-lang-confirm]').click();
+  }
   await main.waitForSelector('.app-shell', { timeout: 20000 });
+};
+
+try {
+  await acceptLanguage();
   await main.evaluate(() => localStorage.clear());
   await main.reload();
-  await main.waitForSelector('.app-shell', { timeout: 20000 });
+  await acceptLanguage();
   await main.waitForTimeout(900);
   await step('welcome page renders', async () => {
     await main.waitForSelector('.welcome');
-    await waitBody('70 项实用功能');
+    await waitBody('80 项实用功能');
     await shot('01-welcome');
   });
 
@@ -222,6 +232,16 @@ try {
     await main.locator('.modal-foot .btn.primary').click();
     await waitBody('已创建设备目录 /data', 10000);
     await main.waitForTimeout(700);
+    // create a new file directly on the device
+    await main.locator('.dfh-actions .icon-btn[title="新建设备文件"]').click();
+    await main.waitForSelector('.modal input.input');
+    await main.locator('.modal input.input').fill('/new_dev.py');
+    await main.locator('.modal-foot .btn.primary').click();
+    await waitBody('已在设备上创建 /new_dev.py', 15000);
+    await main.waitForTimeout(900);
+    if (!(await main.locator('.tab.active').innerText()).includes('new_dev.py')) throw new Error('new device file did not open');
+    await main.locator('.dev-file-row', { hasText: 'main.py' }).first().locator('.df-name').click();
+    await main.waitForFunction(() => document.querySelector('.tab.active')?.innerText.includes('main.py'), null, { timeout: 10000 });
     // rename README.md -> NOTES.md
     const row = main.locator('.dev-file-row', { hasText: 'README.md' }).first();
     await row.hover();
@@ -330,6 +350,60 @@ try {
     await shot('15-settings-runtime');
     await main.locator('.modal-foot .btn.primary', { hasText: '完成' }).click();
     await main.waitForTimeout(300);
+  });
+
+  await step('motion slider, AI panel, language settings, blank project entry', async () => {
+    await main.keyboard.press('Control+,');
+    await main.waitForSelector('.settings-layout');
+    await main.locator('.set-nav-item', { hasText: '性能' }).click();
+    await main.waitForSelector('[data-motion-range]');
+    await main.locator('[data-motion-range]').evaluate((el) => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(el, '3');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await main.waitForFunction(() => document.documentElement.dataset.motion === '3', null, { timeout: 5000 });
+    const mv = await text('[data-motion-val]');
+    if (!mv.includes('3 / 10')) throw new Error('motion value not updated: ' + mv);
+    const spinDur = await main.evaluate(() => {
+      const el = document.createElement('span');
+      el.className = 'spinner';
+      document.body.appendChild(el);
+      const d = getComputedStyle(el).animationDuration;
+      const n = getComputedStyle(el).animationName;
+      el.remove();
+      return { d, n };
+    });
+    if (spinDur.d === '0.001ms' || spinDur.d === '0s' || spinDur.n !== 'spin') throw new Error('spinner animation was disabled: ' + JSON.stringify(spinDur));
+    await main.locator('.set-nav-item', { hasText: '界面语言' }).click();
+    await main.waitForSelector('.lang-grid .lang-opt');
+    const langCount = await main.locator('.lang-grid .lang-opt').count();
+    if (langCount !== 10) throw new Error('expected 10 languages, got ' + langCount);
+    await shot('24-settings-language');
+    await main.locator('.set-nav-item', { hasText: 'AI 助手' }).click();
+    await main.waitForSelector('[data-ai-anti]');
+    const anti = await text('[data-ai-anti]');
+    if (!anti.includes('反对Anthropic')) throw new Error('anti-Anthropic notice missing: ' + anti);
+    await main.waitForSelector('[data-ai-base]');
+    await shot('25-settings-ai');
+    await main.locator('.modal-foot .btn.primary', { hasText: '完成' }).click();
+    await main.waitForTimeout(300);
+    await main.locator('.activity-btn[title="AI 助手"]').click();
+    await main.waitForSelector('.ai-panel');
+    const aiText = await text('.ai-panel');
+    if (!aiText.includes('反对Anthropic')) throw new Error('AI panel notice missing: ' + aiText);
+    await shot('26-ai-panel');
+    await main.keyboard.press('Control+Shift+P');
+    await main.waitForSelector('.palette');
+    await main.keyboard.type('新建空白工程');
+    await main.waitForTimeout(400);
+    await main.keyboard.press('Enter');
+    await main.waitForSelector('.modal .tpl-card.active');
+    const activeTpl = await text('.modal .tpl-card.active');
+    if (!activeTpl.includes('空白工程')) throw new Error('blank template not preselected: ' + activeTpl);
+    await main.locator('.modal-foot .btn', { hasText: '取消' }).click();
+    await main.waitForTimeout(250);
   });
 
   await step('help modal: feature list and shortcuts', async () => {

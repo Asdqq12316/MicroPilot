@@ -4,6 +4,7 @@ import {
 } from '../lib/icons';
 import { fileKind } from '../lib/monacoUtil';
 import { EmptyState } from './ui';
+import { t } from '../i18n';
 
 // Directories between the project root and a file path (used to reveal the active file in the tree).
 function ancestorDirs(root, filePath) {
@@ -104,11 +105,11 @@ export default function ExplorerPanel({ project, refreshToken, activePath, onOpe
       <div className="side-pad">
         <EmptyState
           icon={FolderOpen}
-          title="尚未打开项目"
+          title={t('尚未打开项目')}
           actions={(
             <div className="es-btn-col">
-              <button className="btn primary sm" onClick={() => onEmptyAction('open')}><FolderOpen size={13} /> 打开项目文件夹</button>
-              <button className="btn sm" onClick={() => onEmptyAction('new')}><FolderPlus size={13} /> 新建项目</button>
+              <button className="btn primary sm" onClick={() => onEmptyAction('open')}><FolderOpen size={13} /> {t('打开项目文件夹')}</button>
+              <button className="btn sm" onClick={() => onEmptyAction('new')}><FolderPlus size={13} /> {t('新建项目')}</button>
             </div>
           )}
         >
@@ -121,10 +122,10 @@ export default function ExplorerPanel({ project, refreshToken, activePath, onOpe
   const renderDir = (dir, depth) => {
     const entries = childrenMap[dir];
     if (!entries) {
-      return loading.has(dir) ? <div className="tree-hint" style={{ paddingLeft: 22 + depth * 13 }}>加载中…</div> : null;
+      return loading.has(dir) ? <div className="tree-hint" style={{ paddingLeft: 22 + depth * 13 }}>{t('加载中…')}</div> : null;
     }
     if (!entries.length) {
-      return <div className="tree-hint" style={{ paddingLeft: 22 + depth * 13 }}>（空文件夹）</div>;
+      return <div className="tree-hint" style={{ paddingLeft: 22 + depth * 13 }}>{t('（空文件夹）')}</div>;
     }
     return entries.map((ent) => {
       const isExp = ent.isDir && expanded.has(ent.path);

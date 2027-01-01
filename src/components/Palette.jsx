@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, CornerDownLeft, ArrowUp, ArrowDown, Command, FileText, Code2, Box } from '../lib/icons';
 import { filterByFuzzy } from '../lib/fuzzy';
 import { Highlight } from './ui';
+import { t } from '../i18n';
 
 const MODE_LABEL = { commands: '命令', files: '文件', symbols: '符号' };
 const MODE_PLACEHOLDER = {
@@ -51,13 +52,13 @@ export default function Palette({ mode = 'commands', items, onPick, onClose }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder={MODE_PLACEHOLDER[mode] || '输入关键词…'}
+            placeholder={t(MODE_PLACEHOLDER[mode] || '输入关键词…')}
             spellCheck={false}
           />
-          <span className="palette-mode">{MODE_LABEL[mode] || '搜索'}</span>
+          <span className="palette-mode">{t(MODE_LABEL[mode] || '搜索')}</span>
         </div>
         <div className="palette-list" ref={listRef}>
-          {!filtered.length && <div className="palette-empty">没有找到匹配项</div>}
+          {!filtered.length && <div className="palette-empty">{t('没有找到匹配项')}</div>}
           {filtered.map((entry, i) => {
             const it = entry.item;
             const Icon = it.icon || (mode === 'files' ? FileText : mode === 'symbols' ? Code2 : Command);
@@ -79,10 +80,10 @@ export default function Palette({ mode = 'commands', items, onPick, onClose }) {
           })}
         </div>
         <div className="palette-foot">
-          <span><ArrowUp size={11} /><ArrowDown size={11} /> 选择</span>
-          <span><CornerDownLeft size={11} /> 确认</span>
-          <span>Esc 关闭</span>
-          <span style={{ marginLeft: 'auto' }}>{filtered.length} 项</span>
+          <span><ArrowUp size={11} /><ArrowDown size={11} /> {t('选择')}</span>
+          <span><CornerDownLeft size={11} /> {t('确认')}</span>
+          <span>Esc {t('关闭')}</span>
+          <span style={{ marginLeft: 'auto' }}>{t('{n} 项', { n: filtered.length })}</span>
         </div>
       </div>
     </div>

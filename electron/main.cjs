@@ -15,6 +15,7 @@ const projects = require('./lib/projects.cjs');
 const mcp = require('./lib/mcp.cjs');
 const plugins = require('./lib/plugins.cjs');
 const mcpDocs = require('./lib/mcp-docs.cjs');
+const ai = require('./lib/ai.cjs');
 
 // Optional startup diagnostics: set MICROPILOT_STARTUP_LOG=<file> to append JSON lines with
 // millisecond timestamps relative to the moment this main module started executing.
@@ -40,7 +41,7 @@ let rendererReady = false;
 let rendererReadyResolve = null;
 let pendingSerialCallback = null;
 let isQuitting = false;
-const MIN_SPLASH_MS = IS_TEST ? 600 : 1500;
+const MIN_SPLASH_MS = IS_TEST ? 350 : 800;
 // 启动性能统计（设置 → 性能 中展示）
 const perfInfo = { startupMs: 0, phases: [], startedAt: Date.now() };
 // MCP 主进程 ↔ 渲染进程请求表
@@ -128,9 +129,30 @@ function styleBg(style) {
   return style === 'vivid' ? '#070b12' : '#1b1b1b';
 }
 
+// Supported UI languages (keep in sync with src/i18n.js). Empty setting → follow the OS locale.
+const UI_LANGS = ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'ko-KR', 'de-DE', 'fr-FR', 'es-ES', 'pt-BR', 'ru-RU'];
+function normalizeLang(raw) {
+  const s = String(raw || '').replace('_', '-');
+  if (!s) return '';
+  if (UI_LANGS.includes(s)) return s;
+  const lower = s.toLowerCase();
+  if (lower.startsWith('zh')) return /tw|hk|mo|hant/.test(lower) ? 'zh-TW' : 'zh-CN';
+  const hit = UI_LANGS.find((l) => l.toLowerCase().split('-')[0] === lower.split('-')[0]);
+  return hit || '';
+}
+function uiLang() {
+  try {
+    const s = store.get();
+    return normalizeLang(s && s.language) || normalizeLang(app.getLocale()) || 'zh-CN';
+  } catch (e) {
+    return 'zh-CN';
+  }
+}
+
 function createSplash() {
   startupMark('splash:create');
   const style = uiStyle();
+  const lang = uiLang();
   splashWindow = new BrowserWindow({
     width: 660,
     height: 440,
@@ -155,7 +177,7 @@ function createSplash() {
     if (splashWindow && !splashWindow.isDestroyed()) splashWindow.show();
     startupMark('splash:shown');
   });
-  splashWindow.loadFile(path.join(__dirname, 'splash.html'), { query: { v: app.getVersion(), style } });
+  splashWindow.loadFile(path.join(__dirname, 'splash.html'), { query: { v: app.getVersion(), style, lang } });
   startupMark('splash:load-called');
 }
 
@@ -248,60 +270,37 @@ async function runStartup() {
   perfInfo.startedAt = t0;
   perfInfo.phases = [];
   const mark = (label) => { perfInfo.phases.push({ label, ms: Date.now() - t0 }); };
-  splashSend({ percent: 6, label: '加载应用配置', detail: '读取偏好设置与最近项目', step: 0 });
-  await new Promise((r) => setTimeout(r, 20));
+  splashSend({ percent: 12, key: 'config', label: '加载应用配置', detail: '读取偏好设置与最近项目', step: 0 });
   const settings = store.init();
   startupMark('settings:loaded');
   mark('加载配置');
 
-  // Toolchain probing spawns Python/esptool and can take a while on cold disks, so run it in the
-  // background while the workspace is prepared and the UI starts loading.
-  splashSend({ percent: 16, label: '准备运行环境', detail: '初始化模拟器并检测 Python 与 esptool…', step: 1 });
+  // Toolchain probing spawns Python/esptool and can take a while on cold disks, so it runs in the
+  // background; the renderer paints the workspace first and fills in toolchain info when ready.
+  splashSend({ percent: 26, key: 'env', label: '准备运行环境', detail: '初始化模拟器并检测 Python 与 esptool…', step: 1 });
   try { fs.mkdirSync(sim.fsDir(), { recursive: true }); } catch (e) { /* ignore */ }
   try { plugins.ensureDir(); plugins.ensureSystem(); } catch (e) { /* ignore */ }
-  const detectPromise = tools.detectAll(settings.pythonPath).catch(() => null);
+  tools.detectAll(settings.pythonPath).catch(() => null);
   startupMark('tools:detect-started');
   mark('准备环境');
 
-  splashSend({ percent: 28, label: '构建用户界面', detail: '加载编辑器内核与 MicroPython 语言服务…', step: 2 });
+  splashSend({ percent: 40, key: 'ui', label: '构建用户界面', detail: '加载编辑器内核与 MicroPython 语言服务…', step: 2 });
   rendererReady = false;
   const readyPromise = new Promise((resolve) => { rendererReadyResolve = resolve; });
   createMainWindow();
   mcp.configure({ callRenderer, version: app.getVersion() });
   startupMark('mainWindow:created');
-  await new Promise((resolve) => {
-    let done = false;
-    const finish = () => { if (done) return; done = true; resolve(); };
-    mainWindow.once('ready-to-show', finish);
-    mainWindow.webContents.once('did-finish-load', () => setTimeout(finish, 250));
-    setTimeout(finish, 12000);
-  });
-  startupMark('mainWindow:loaded');
-  mark('构建界面');
-  // 界面加载后启动 MCP 服务（127.0.0.1），失败不影响启动
-  await applyMcpFromSettings(settings);
-
-  // Give toolchain detection a short grace period so the splash can show its result, but never
-  // let a slow probe block the editor from becoming ready.
-  const toolchain = await Promise.race([detectPromise, new Promise((r) => setTimeout(() => r(null), 2500))]);
-  if (toolchain) startupMark('tools:detected');
-  const tcSummary = toolchain && toolchain.python && toolchain.python.available
-    ? `Python ${toolchain.python.version}${toolchain.python.bundled ? '（内置）' : ''}${toolchain.esptool && toolchain.esptool.available ? ' · esptool ' + toolchain.esptool.version : ''}`
-    : '';
-  splashSend({
-    percent: 72,
-    label: '初始化编辑器',
-    detail: tcSummary ? `启动 Monaco 编辑器与终端… · ${tcSummary}` : '启动 Monaco 编辑器与终端…',
-    step: 3,
-  });
+  splashSend({ percent: 68, key: 'editor', label: '初始化编辑器', detail: '启动 Monaco 编辑器与终端…', step: 3 });
   await Promise.race([readyPromise, new Promise((r) => setTimeout(r, 9000))]);
   startupMark('renderer:ready');
   mark('初始化编辑器');
-  splashSend({ percent: 94, label: '即将就绪', detail: '整理工作台…', step: 4 });
+  // MCP 服务在后台启动，不阻塞主窗口显示
+  applyMcpFromSettings(settings).catch(() => {});
+  splashSend({ percent: 94, key: 'ready', label: '即将就绪', detail: '整理工作台…', step: 4 });
   const wait = Math.max(0, MIN_SPLASH_MS - (Date.now() - t0));
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  splashSend({ percent: 100, label: '启动完成', detail: '欢迎使用 MicroPilot', step: 5 });
-  await new Promise((r) => setTimeout(r, 200));
+  splashSend({ percent: 100, key: 'done', label: '启动完成', detail: '欢迎使用 MicroPilot', step: 5 });
+  await new Promise((r) => setTimeout(r, 60));
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.show();
     mainWindow.focus();
@@ -377,6 +376,7 @@ function registerIpc() {
     return false;
   });
   handle('app:renderer-ready', () => {
+    startupMark('renderer:ready-ipc');
     rendererReady = true;
     if (rendererReadyResolve) { rendererReadyResolve(); rendererReadyResolve = null; }
     return true;
@@ -544,6 +544,12 @@ function registerIpc() {
     if (msg.ok) p.resolve(msg.result);
     else p.reject(new Error(msg.error || '未知错误'));
   });
+
+  // ---- AI assistant (OpenAI-compatible only; Anthropic is intentionally unsupported) ----
+  handle('ai:status', () => ai.status());
+  handle('ai:models', () => ai.listModels());
+  handle('ai:chat', (payload) => ai.chat(payload || {}));
+  handle('ai:complete', (payload) => ai.complete(payload || {}));
 
   // ---- Plugins ----
   handle('plugins:list', () => plugins.list());

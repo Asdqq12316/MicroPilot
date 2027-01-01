@@ -1,6 +1,6 @@
 # MicroPilot 插件规则（Plugin Rules）
 
-> 适用版本：MicroPilot 1.4.0 及后续版本
+> 适用版本：MicroPilot 2.3.0-beta 及后续版本
 >
 > **重要声明：插件系统仍在持续演进，后续版本可能进行不兼容调整。** 涉及但不限于：`plugin.json` 清单字段、权限模型、宿主 API（`micropilot.*`）、包格式、安装目录结构、沙箱实现与安全扫描规则。插件开发者请务必在清单中声明 `apiVersion`，并在升级 MicroPilot 前阅读对应版本的 Release Notes；普通用户升级后如遇插件失效，可在「设置 → 插件 → 修复工具」中进入安全模式并禁用或卸载旧插件。
 

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Search, Copy, CornerDownRight, ChevronDown, ChevronRight, LayoutGrid } from '../lib/icons';
 import { SNIPPETS, SNIPPET_CATEGORIES } from '../data/snippets';
 import { EmptyState } from './ui';
+import { t } from '../i18n';
 
 export default function SnippetsPanel({ onInsert, onCopy }) {
   const [cat, setCat] = useState('全部');
@@ -24,7 +25,7 @@ export default function SnippetsPanel({ onInsert, onCopy }) {
           <Search size={13} />
           <input
             className="search-input"
-            placeholder="搜索片段（如 pwm、i2c、wifi）"
+            placeholder={t('搜索片段（如 pwm、i2c、wifi）')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             spellCheck={false}
@@ -32,12 +33,12 @@ export default function SnippetsPanel({ onInsert, onCopy }) {
         </div>
         <div className="snip-cats">
           {SNIPPET_CATEGORIES.map((c) => (
-            <button key={c} className={`snip-cat ${cat === c ? 'active' : ''}`} onClick={() => setCat(c)}>{c}</button>
+            <button key={c} className={`snip-cat ${cat === c ? 'active' : ''}`} onClick={() => setCat(c)}>{c === '全部' ? t('全部') : c}</button>
           ))}
         </div>
       </div>
       <div className="snip-list">
-        {!list.length && <EmptyState icon={LayoutGrid} title="没有匹配的代码片段">试试其他关键词或分类。</EmptyState>}
+        {!list.length && <EmptyState icon={LayoutGrid} title={t('没有匹配的代码片段')}>{t('试试其他关键词或分类。')}</EmptyState>}
         {list.map((s) => {
           const open = openId === s.id;
           return (
@@ -57,8 +58,8 @@ export default function SnippetsPanel({ onInsert, onCopy }) {
                 </div>
               )}
               <div className="snip-actions">
-                <button className="btn xs primary" onClick={() => onInsert(s.code, s.title)} title="插入到当前编辑器光标处"><CornerDownRight size={12} /> 插入</button>
-                <button className="btn xs" onClick={() => onCopy(s.code)} title="复制代码到剪贴板"><Copy size={12} /> 复制</button>
+                <button className="btn xs primary" onClick={() => onInsert(s.code, s.title)} title={t('插入到当前编辑器光标处')}><CornerDownRight size={12} /> {t('插入')}</button>
+                <button className="btn xs" onClick={() => onCopy(s.code)} title={t('复制代码到剪贴板')}><Copy size={12} /> {t('复制')}</button>
               </div>
             </div>
           );

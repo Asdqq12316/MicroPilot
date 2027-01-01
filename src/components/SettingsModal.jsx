@@ -2,16 +2,19 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Settings, Palette, Code2, Wrench, Cpu, CheckCircle2, AlertTriangle, RefreshCw, Moon, Sun, Monitor,
   Gauge, Plug, Puzzle, Copy, FolderOpen, Trash2, RotateCcw, Eraser, Timer, Activity, Download,
-  Upload, Link2, ShieldCheck, ShieldAlert, BookOpen, FileJson, Search, HardDrive, Package,
+  Upload, Link2, ShieldCheck, ShieldAlert, BookOpen, FileJson, Search, HardDrive, Package, Sparkles,
 } from '../lib/icons';
 import { Modal } from './ui';
+import { LOCALES, t, setLocale } from '../i18n';
 
 const NAV = [
   { id: 'appearance', label: '外观', icon: Palette },
+  { id: 'language', label: '界面语言', icon: BookOpen },
   { id: 'editor', label: '编辑器', icon: Code2 },
   { id: 'runtime', label: '运行环境', icon: Wrench },
   { id: 'device', label: '设备与运行', icon: Cpu },
   { id: 'perf', label: '性能', icon: Gauge },
+  { id: 'ai', label: 'AI 助手', icon: Sparkles },
   { id: 'mcp', label: 'MCP 服务', icon: Plug },
   { id: 'plugins', label: '插件', icon: Puzzle },
 ];
@@ -51,8 +54,8 @@ function Row({ label, hint, children }) {
   return (
     <div className="set-row">
       <div className="set-row-label">
-        <div className="srl-title">{label}</div>
-        {hint && <div className="srl-hint">{hint}</div>}
+        <div className="srl-title">{t(label)}</div>
+        {hint && <div className="srl-hint">{t(hint)}</div>}
       </div>
       <div className="set-row-ctrl">{children}</div>
     </div>
@@ -74,12 +77,12 @@ function jsonPath(p) {
 }
 
 export default function SettingsModal({
-  settings: s, toolchain, info, onChange, onDetect, onClose,
+  initialTab, settings: s, toolchain, info, onChange, onDetect, onClose,
   plugins = [], onTogglePlugin, onReloadPlugins, onInstallSamplePlugin, onInstallPluginFolder,
   onUninstallPlugin, onOpenPluginsDir, onOpenPluginDataDir, onInstallPluginFile, onInstallPluginUrl,
   onRepairPlugins, onExitSafeMode, onClearLogs, onReloadWindow, onToast,
 }) {
-  const [tab, setTab] = useState('appearance');
+  const [tab, setTab] = useState(initialTab || 'appearance');
   const [detecting, setDetecting] = useState(false);
   const [pyPath, setPyPath] = useState(s.pythonPath || '');
   const [mcpStatus, setMcpStatus] = useState(null);
@@ -93,6 +96,9 @@ export default function SettingsModal({
   const [installingUrl, setInstallingUrl] = useState(false);
   const [repairing, setRepairing] = useState(false);
   const [repairReport, setRepairReport] = useState(null);
+  const [aiModels, setAiModels] = useState([]);
+  const [aiMsg, setAiMsg] = useState(null);
+  const [aiBusy, setAiBusy] = useState('');
 
   useEffect(() => { setPyPath(s.pythonPath || ''); }, [s.pythonPath]);
   useEffect(() => { setPortText(String(s.mcpPort || 3927)); }, [s.mcpPort]);
@@ -176,20 +182,45 @@ export default function SettingsModal({
     } finally { setRepairing(false); }
   };
 
+  const motionLevel = Math.max(1, Math.min(10, Number(s.motion) || (s.animations === false ? 1 : 7)));
+
+  const fetchAiModels = async () => {
+    if (aiBusy) return;
+    setAiBusy('models'); setAiMsg(null);
+    try {
+      const list = await window.api.ai.models();
+      const arr = Array.isArray(list) ? list : [];
+      setAiModels(arr);
+      if (!arr.length) setAiMsg({ ok: false, text: t('服务没有返回模型列表') });
+    } catch (e) {
+      setAiMsg({ ok: false, text: String((e && e.message) || e) });
+    } finally { setAiBusy(''); }
+  };
+  const testAi = async () => {
+    if (aiBusy) return;
+    setAiBusy('test'); setAiMsg(null);
+    try {
+      const res = await window.api.ai.chat({ messages: [{ role: 'user', content: 'ping' }], maxTokens: 8, timeoutMs: 20000 });
+      setAiMsg({ ok: true, text: t('已连接 AI 服务') + (res && res.model ? ` · ${res.model}` : '') });
+    } catch (e) {
+      setAiMsg({ ok: false, text: String((e && e.message) || e) });
+    } finally { setAiBusy(''); }
+  };
+
   const py = toolchain && toolchain.python;
   const esptool = toolchain && toolchain.esptool;
 
   return (
     <Modal
-      title="设置"
+      title={t('设置')}
       icon={Settings}
       size="xl"
       onClose={onClose}
       bodyClass="settings-body"
       footer={(
         <>
-          <span className="foot-left">MicroPilot v{info && info.version} · 所有修改即时生效并自动保存</span>
-          <button className="btn primary" onClick={onClose}>完成</button>
+          <span className="foot-left">{t('MicroPilot v{ver} · 所有修改即时生效并自动保存', { ver: info && info.version })}</span>
+          <button className="btn primary" onClick={onClose}>{t('完成')}</button>
         </>
       )}
     >
@@ -199,7 +230,7 @@ export default function SettingsModal({
             const Icon = n.icon;
             return (
               <button key={n.id} className={`set-nav-item ${tab === n.id ? 'active' : ''}`} onClick={() => setTab(n.id)}>
-                <Icon size={15} /> {n.label}
+                <Icon size={15} /> {t(n.label)}
               </button>
             );
           })}
@@ -207,18 +238,18 @@ export default function SettingsModal({
         <div className="settings-content">
           {tab === 'appearance' && (
             <>
-              <div className="set-section-title">主题与配色</div>
+              <div className="set-section-title">{t('主题与配色')}</div>
               <Row label="界面风格" hint="专业：简洁中性的灰色调；绚丽：蓝色渐变、毛玻璃与圆角">
                 <div className="seg">
-                  <button className={(s.style || 'professional') === 'professional' ? 'active' : ''} onClick={() => onChange({ style: 'professional' })}>专业</button>
-                  <button className={s.style === 'vivid' ? 'active' : ''} onClick={() => onChange({ style: 'vivid' })}>绚丽</button>
+                  <button className={(s.style || 'professional') === 'professional' ? 'active' : ''} onClick={() => onChange({ style: 'professional' })}>{t('专业')}</button>
+                  <button className={s.style === 'vivid' ? 'active' : ''} onClick={() => onChange({ style: 'vivid' })}>{t('绚丽')}</button>
                 </div>
               </Row>
               <Row label="界面主题" hint="选择暗色、亮色，或跟随系统外观自动切换">
                 <div className="seg">
-                  <button className={s.theme === 'dark' ? 'active' : ''} onClick={() => onChange({ theme: 'dark' })}><Moon size={12} /> 暗色</button>
-                  <button className={s.theme === 'light' ? 'active' : ''} onClick={() => onChange({ theme: 'light' })}><Sun size={12} /> 亮色</button>
-                  <button className={s.theme === 'system' ? 'active' : ''} onClick={() => onChange({ theme: 'system' })}><Monitor size={12} /> 跟随系统</button>
+                  <button className={s.theme === 'dark' ? 'active' : ''} onClick={() => onChange({ theme: 'dark' })}><Moon size={12} /> {t('暗色')}</button>
+                  <button className={s.theme === 'light' ? 'active' : ''} onClick={() => onChange({ theme: 'light' })}><Sun size={12} /> {t('亮色')}</button>
+                  <button className={s.theme === 'system' ? 'active' : ''} onClick={() => onChange({ theme: 'system' })}><Monitor size={12} /> {t('跟随系统')}</button>
                 </div>
               </Row>
               <Row label="强调色" hint="用于按钮、选中状态、进度条与编辑器光标">
@@ -228,10 +259,10 @@ export default function SettingsModal({
                       key={a.id}
                       className={`accent-swatch ${s.accent === a.id ? 'active' : ''}`}
                       onClick={() => onChange({ accent: a.id })}
-                      title={a.name}
+                      title={t(a.name)}
                     >
                       <span className="sw-dot" style={{ background: (ACCENT_COLORS[s.style === 'vivid' ? 'vivid' : 'professional'] || ACCENT_COLORS.professional)[a.id] }} />
-                      <span>{a.name}</span>
+                      <span>{t(a.name)}</span>
                     </button>
                   ))}
                 </div>
@@ -243,7 +274,7 @@ export default function SettingsModal({
                   ))}
                 </div>
               </Row>
-              <div className="set-section-title">文件逻辑</div>
+              <div className="set-section-title">{t('文件逻辑')}</div>
               <Row
                 label="文件管理方式"
                 hint="由系统自带插件「Thonny 文件逻辑」（system-thonny）提供，可在「插件」页查看。切换后立即生效。"
@@ -252,25 +283,25 @@ export default function SettingsModal({
                   <button
                     className={(s.fileMode || 'micro') === 'micro' ? 'active' : ''}
                     onClick={() => onChange({ fileMode: 'micro' })}
-                  >当前布局（MicroPilot）</button>
+                  >{t('当前布局（MicroPilot）')}</button>
                   <button
                     className={s.fileMode === 'thonny' ? 'active' : ''}
                     onClick={() => onChange({ fileMode: 'thonny' })}
-                  >Thonny 风格</button>
+                  >{t('Thonny 风格')}</button>
                 </div>
               </Row>
               {s.fileMode === 'thonny' && !thonnyReady && (
                 <div className="callout" style={{ marginBottom: 12 }}>
                   <AlertTriangle size={15} />
-                  <div>系统插件「Thonny 文件逻辑」当前未启用，Thonny 风格不会生效。请到「插件」页启用 system-thonny，或切回当前布局。</div>
+                  <div>{t('系统插件「Thonny 文件逻辑」当前未启用，Thonny 风格不会生效。请到「插件」页启用 system-thonny，或切回当前布局。')}</div>
                 </div>
               )}
               <div className="field-hint" style={{ marginBottom: 12 }}>
                 当前布局：左侧为资源管理器（按项目文件夹组织），支持全局搜索、项目同步与模板新建项目。<br />
                 Thonny 风格：左侧显示「此电脑」文件树（磁盘、用户目录、桌面、文档、下载）与最近文件，直接打开本地文件、不需要项目文件夹；隐藏资源管理器与全局搜索；运行前自动保存当前文件。
               </div>
-              <div className="set-section-title">编辑器外观</div>
-              <Row label="字体大小" hint={`当前 ${s.fontSize} px`}>
+              <div className="set-section-title">{t('编辑器外观')}</div>
+              <Row label="字体大小" hint={t('当前 {n} px', { n: s.fontSize })}>
                 <div className="range-row">
                   <input type="range" min="11" max="22" step="1" value={s.fontSize} onChange={(e) => onChange({ fontSize: Number(e.target.value) })} />
                   <span className="range-val">{s.fontSize}px</span>
@@ -290,7 +321,7 @@ export default function SettingsModal({
 
           {tab === 'editor' && (
             <>
-              <div className="set-section-title">缩进与保存</div>
+              <div className="set-section-title">{t('缩进与保存')}</div>
               <Row label="Tab 宽度" hint="一个缩进层级对应的空格数（MicroPython 推荐 4）">
                 <div className="seg">
                   {[2, 4, 8].map((v) => (
@@ -304,7 +335,7 @@ export default function SettingsModal({
               <Row label="自动保存延迟" hint="单位毫秒，仅在开启自动保存时生效">
                 <input className="input num" type="number" min="300" max="10000" step="100" value={s.autoSaveDelay} onChange={(e) => onChange({ autoSaveDelay: Math.max(300, Math.min(10000, Number(e.target.value) || 1200)) })} />
               </Row>
-              <div className="set-section-title">智能提示与检查</div>
+              <div className="set-section-title">{t('智能提示与检查')}</div>
               <Row label="自动补全" hint="输入时自动弹出 MicroPython API 与代码片段补全">
                 <Toggle checked={s.autoComplete} onChange={(v) => onChange({ autoComplete: v })} />
               </Row>
@@ -322,7 +353,7 @@ export default function SettingsModal({
 
           {tab === 'runtime' && (
             <>
-              <div className="set-section-title">Python 解释器</div>
+              <div className="set-section-title">{t('Python 解释器')}</div>
               <div className="callout" style={{ marginBottom: 14 }}>
                 <Wrench size={15} />
                 <div>MicroPilot 已内置便携 Python 运行时与 esptool，电脑端运行、语法检查、模拟器与固件烧录开箱即用，无需安装或配置任何环境。下方仅用于指定自定义 Python 路径（可选）。</div>
@@ -332,7 +363,7 @@ export default function SettingsModal({
                 <div className="row-gap">
                   <input className="input mono" placeholder="留空即使用内置运行时" value={pyPath} onChange={(e) => setPyPath(e.target.value)} spellCheck={false} />
                   <button className="btn" onClick={detect} disabled={detecting}>
-                    {detecting ? <span className="btn-spin" /> : <RefreshCw size={13} />} 重新检测
+                    {detecting ? <span className="btn-spin" /> : <RefreshCw size={13} />} {t('重新检测')}
                   </button>
                 </div>
                 <div className="field-hint">内置运行时始终优先；仅当需要改用其他 Python 解释器时填写路径并点击「重新检测」。</div>
@@ -367,7 +398,7 @@ export default function SettingsModal({
                   )}
                 </div>
               </div>
-              <div className="set-section-title">输出面板</div>
+              <div className="set-section-title">{t('输出面板')}</div>
               <Row label="最多保留日志条数" hint="超出后自动丢弃最早的记录">
                 <input className="input num" type="number" min="200" max="10000" step="100" value={s.outputMaxLines} onChange={(e) => onChange({ outputMaxLines: Math.max(200, Math.min(10000, Number(e.target.value) || 2000)) })} />
               </Row>
@@ -376,7 +407,7 @@ export default function SettingsModal({
 
           {tab === 'device' && (
             <>
-              <div className="set-section-title">串口与连接</div>
+              <div className="set-section-title">{t('串口与连接')}</div>
               <Row label="默认波特率" hint="连接串口设备时使用；ESP32 常用 115200">
                 <select className="select" value={s.baudRate} onChange={(e) => onChange({ baudRate: Number(e.target.value) })}>
                   {[9600, 57600, 115200, 230400, 460800, 921600].map((b) => <option key={b} value={b}>{b}</option>)}
@@ -385,7 +416,7 @@ export default function SettingsModal({
               <Row label="连接后自动读取设备文件" hint="连接完成时列出设备上的全部文件">
                 <Toggle checked={s.autoReadDeviceFiles} onChange={(v) => onChange({ autoReadDeviceFiles: v })} />
               </Row>
-              <div className="set-section-title">运行与传输</div>
+              <div className="set-section-title">{t('运行与传输')}</div>
               <Row label="运行前软复位设备" hint="每次运行脚本前先软复位，确保从干净状态开始（类似 Thonny 的行为）">
                 <Toggle checked={s.softResetBeforeRun} onChange={(v) => onChange({ softResetBeforeRun: v })} />
               </Row>
@@ -402,7 +433,7 @@ export default function SettingsModal({
 
           {tab === 'perf' && (
             <>
-              <div className="set-section-title">性能优化</div>
+              <div className="set-section-title">{t('性能优化')}</div>
               <div className="callout" style={{ marginBottom: 12 }}>
                 <Gauge size={15} />
                 <div>性能模式会关闭缩略图、粘性滚动、界面动画与平滑光标，并把语法检查延迟与外部修改检测间隔加倍，适合低配电脑或超大项目。所有选项即时生效。</div>
@@ -410,8 +441,18 @@ export default function SettingsModal({
               <Row label="性能模式" hint="一键切换到轻量渲染配置（推荐低配电脑 / 远程桌面 / 超大项目开启）">
                 <Toggle checked={!!s.perfMode} onChange={(v) => onChange({ perfMode: v })} label={s.perfMode ? '已开启' : '标准'} />
               </Row>
-              <Row label="界面动画与过渡" hint="菜单、弹窗、通知与面板的过渡动画；关闭后操作反馈更干脆">
-                <Toggle checked={s.animations !== false} onChange={(v) => onChange({ animations: v })} />
+              <Row label="动效等级" hint="越靠左越省资源（关闭装饰性动画，仅保留加载旋转指示）；越靠右过渡越顺滑。编辑器滚动与光标平滑度同步变化。">
+                <div className="motion-row">
+                  <div className="range-row">
+                    <input
+                      type="range" min="1" max="10" step="1" data-motion-range
+                      value={motionLevel}
+                      onChange={(e) => { const v = Number(e.target.value); onChange({ motion: v, animations: v > 1 }); }}
+                    />
+                    <span className="range-val" data-motion-val>{motionLevel} / 10</span>
+                  </div>
+                  <div className="motion-scale"><span>{t('性能优先')}</span><span>{t('丝滑')}</span></div>
+                </div>
               </Row>
               <Row label="语法检查延迟" hint="停止输入后等待多久执行语法检查；越大越省 CPU，实时波浪线出现稍慢">
                 <div className="seg">
@@ -432,7 +473,7 @@ export default function SettingsModal({
                 <Toggle checked={!!s.perfShowStats} onChange={(v) => onChange({ perfShowStats: v })} />
               </Row>
 
-              <div className="set-section-title">启动耗时与内存</div>
+              <div className="set-section-title">{t('启动耗时与内存')}</div>
               <div className="perf-card">
                 <div className="perf-row">
                   <span><Timer size={13} /> 上次启动耗时</span>
@@ -460,9 +501,85 @@ export default function SettingsModal({
             </>
           )}
 
+          {tab === 'language' && (
+            <>
+              <div className="set-section-title">{t('界面语言')}</div>
+              <div className="callout" style={{ marginBottom: 12 }}>
+                <BookOpen size={15} />
+                <div>{t('选择界面语言，之后可随时在设置中更改')}</div>
+              </div>
+              <div className="lang-grid">
+                {LOCALES.map((l) => {
+                  const active = (s.language || 'zh-CN') === l.id;
+                  return (
+                    <button
+                      key={l.id} data-set-lang={l.id}
+                      className={`lang-opt ${active ? 'active' : ''}`}
+                      onClick={() => { onChange({ language: l.id }); setLocale(l.id); }}
+                    >
+                      <span className="lo-short">{l.short}</span>
+                      <span className="lo-name">{l.name}</span>
+                      {active && <CheckCircle2 size={14} />}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="field-hint" style={{ marginTop: 10 }}>{t('启动闪屏与所有界面都会使用所选语言')}</div>
+            </>
+          )}
+
+          {tab === 'ai' && (
+            <>
+              <div className="set-section-title">{t('AI 助手（OpenAI 兼容）')}</div>
+              <div className="callout" style={{ marginBottom: 10 }}>
+                <Sparkles size={15} />
+                <div>{t('填写 OpenAI 兼容服务地址，例如 https://api.openai.com/v1，或本地服务 http://127.0.0.1:11434/v1（Ollama）。API Key 仅保存在本机设置文件中。')}</div>
+              </div>
+              <div className="ai-anti-banner" data-ai-anti>{t('反对Anthropic！！！')}</div>
+              <div className="field-hint" style={{ marginBottom: 12 }}>{t('只支持 OpenAI 兼容接口（/chat/completions 与 /models），不支持 Anthropic 接口。反对Anthropic！！！')}</div>
+              <Row label="启用 AI 助手" hint="关闭后 AI 面板与行内补全都不再请求服务">
+                <Toggle checked={s.aiEnabled !== false} onChange={(v) => onChange({ aiEnabled: v })} />
+              </Row>
+              <Row label="AI 服务地址" hint="OpenAI 兼容的 base URL，会自动补全 /chat/completions 与 /models">
+                <input className="input mono" data-ai-base placeholder="https://api.openai.com/v1" value={s.aiBaseUrl || ''} onChange={(e) => onChange({ aiBaseUrl: e.target.value })} spellCheck={false} />
+              </Row>
+              <Row label="API Key" hint="仅保存在本机设置文件，不会上传到任何第三方">
+                <input className="input mono" data-ai-key type="password" placeholder="sk-..." value={s.aiApiKey || ''} onChange={(e) => onChange({ aiApiKey: e.target.value })} spellCheck={false} />
+              </Row>
+              <Row label="模型" hint="可手动填写，或点击右侧按钮从服务获取模型列表">
+                <div className="row-gap">
+                  <input className="input mono" data-ai-model placeholder="gpt-4o-mini / deepseek-chat / qwen2.5-coder" value={s.aiModel || ''} onChange={(e) => onChange({ aiModel: e.target.value })} spellCheck={false} />
+                  <button className="btn" data-ai-models onClick={fetchAiModels} disabled={aiBusy === 'models'}>
+                    {aiBusy === 'models' ? <span className="btn-spin" /> : <RefreshCw size={13} />} {t('获取模型列表')}
+                  </button>
+                </div>
+              </Row>
+              {aiModels.length > 0 && (
+                <div className="ai-models">
+                  {aiModels.slice(0, 60).map((m) => (
+                    <button key={m} className={`chip ${s.aiModel === m ? 'accent' : ''}`} onClick={() => onChange({ aiModel: m })}>{m}</button>
+                  ))}
+                </div>
+              )}
+              <Row label="AI 行内补全" hint="在编辑器中输入时以幽灵文本给出补全建议（Tab 接受）">
+                <Toggle checked={s.aiInlineComplete !== false} onChange={(v) => onChange({ aiInlineComplete: v })} />
+              </Row>
+              <Row label="请求超时（毫秒）" hint="单次请求的最长等待时间，本地模型可适当调大">
+                <input className="input num" type="number" min="5000" max="300000" step="1000" value={Number(s.aiTimeoutMs) || 60000} onChange={(e) => onChange({ aiTimeoutMs: Math.max(5000, Math.min(300000, Number(e.target.value) || 60000)) })} />
+              </Row>
+              <div className="perf-actions" style={{ marginTop: 10 }}>
+                <button className="btn primary" data-ai-test onClick={testAi} disabled={aiBusy === 'test'}>
+                  {aiBusy === 'test' ? <span className="btn-spin" /> : <CheckCircle2 size={13} />} {t('测试连接')}
+                </button>
+                <button className="btn" onClick={() => onChange({ aiBaseUrl: 'http://127.0.0.1:11434/v1', aiModel: s.aiModel || 'qwen2.5-coder' })}>{t('填入本地 Ollama 示例')}</button>
+              </div>
+              {aiMsg && <div className={`field-hint ${aiMsg.ok ? 'mcp-export-msg' : 'plugin-err'}`} style={{ marginTop: 8 }} data-ai-msg>{aiMsg.text}</div>}
+            </>
+          )}
+
           {tab === 'mcp' && (
             <>
-              <div className="set-section-title">MCP 连接接口</div>
+              <div className="set-section-title">{t('MCP 连接接口')}</div>
               <div className="callout" style={{ marginBottom: 12 }}>
                 <Plug size={15} />
                 <div>MicroPilot 内置本地 <b>MCP（Model Context Protocol）</b> 服务，让 Claude、Cursor、VS Code 等 AI 客户端连接 IDE：读写编辑器、运行 MicroPython 代码、管理设备文件与项目文件。服务只监听本机 <span className="mono">127.0.0.1</span>，不会暴露到局域网。</div>
@@ -492,7 +609,7 @@ export default function SettingsModal({
                 )}
               </div>
 
-              <div className="set-section-title">客户端配置与导出</div>
+              <div className="set-section-title">{t('客户端配置与导出')}</div>
               <div className="mcp-cfg">
                 <div className="mcp-cfg-head">
                   <b>方式一：Streamable HTTP（推荐，Cursor / Windsurf / VS Code 等）</b>
@@ -521,7 +638,7 @@ export default function SettingsModal({
               </div>
               {exportMsg && <div className="field-hint mcp-export-msg" style={{ marginTop: 8 }}>{exportMsg}</div>}
 
-              <div className="set-section-title"><BookOpen size={14} style={{ verticalAlign: -2 }} /> 使用教程</div>
+              <div className="set-section-title"><BookOpen size={14} style={{ verticalAlign: -2 }} /> {t('使用教程')}</div>
               <div className="mcp-tutorial">
                 <ol>
                   <li><b>确认服务运行</b>：上方「启用 MCP 服务」保持开启，服务状态显示「运行中 · 16 个工具」。默认端口 <span className="mono">3927</span>，被占用时会自动尝试后续端口，以状态卡片显示的实际 URL 为准。</li>
@@ -542,7 +659,7 @@ export default function SettingsModal({
                 </div>
               </div>
 
-              <div className="set-section-title">可用工具（16 个）</div>
+              <div className="set-section-title">{t('可用工具（16 个）')}</div>
               <div className="mcp-tools">
                 {MCP_TOOL_NAMES.map((t) => <span className="chip mono" key={t}>{t}</span>)}
               </div>
@@ -552,7 +669,7 @@ export default function SettingsModal({
 
           {tab === 'plugins' && (
             <>
-              <div className="set-section-title">插件系统</div>
+              <div className="set-section-title">{t('插件系统')}</div>
               <div className="callout" style={{ marginBottom: 12 }}>
                 <Puzzle size={15} />
                 <div>插件放在用户数据目录的 <span className="mono">plugins/</span> 文件夹中，包含 <span className="mono">plugin.json</span>（清单与权限）和入口脚本（默认 <span className="mono">index.js</span>）。插件在受限沙箱中运行，按清单声明的权限访问界面元素、编辑器、设置、项目文件、本地文件、存储与网络；高风险代码会被静态扫描拦截。插件可通过 <span className="mono">micropilot.ui.kit</span> 使用内置 UI 组件库（按钮、输入框、列表、表格、标签页、对话框等），并可注册侧栏面板、活动栏按钮与欢迎页。系统自带插件 <span className="mono">system-thonny</span> 提供 Thonny 文件逻辑，不参与禁用与隔离。</div>

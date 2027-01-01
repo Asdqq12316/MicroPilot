@@ -33,8 +33,12 @@ import ContextMenu from './components/ContextMenu';
 import SettingsModal from './components/SettingsModal';
 import { ConfirmModal, PromptModal, UnsavedModal, NewProjectModal, ExitConfirmModal } from './components/ProjectModals';
 import { FlashModal, MipModal, HelpModal, SerialPickerModal } from './components/ToolModals';
+import LanguagePicker from './components/LanguagePicker';
+import AiPanel from './components/AiPanel';
+import { configureAiInline, getAiInlineDebug } from './monaco';
+import { t, setLocale, onLocaleChange, normalizeLocale } from './i18n';
 
-const SIDE_TITLES = { explorer: '资源管理器', search: '搜索', device: '设备与模拟器', snippets: '代码片段', outline: '大纲' };
+const SIDE_TITLES = { explorer: '资源管理器', search: '搜索', device: '设备与模拟器', snippets: '代码片段', outline: '大纲', ai: 'AI 助手' };
 const PANEL_ICONS = {
   monitor: Monitor, folder: FolderOpen, files: Files, puzzle: Puzzle, cpu: Cpu, terminal: Terminal,
   search: Search, settings: Settings, file: FileText, code: Code2, list: ListTree, grid: LayoutGrid,
@@ -87,6 +91,7 @@ export default function App() {
   const [pluginMenuItems, setPluginMenuItems] = useState([]);
   const [pluginPanels, setPluginPanels] = useState([]);
   const [pluginWelcome, setPluginWelcome] = useState(null);
+  const [, setLocaleTick] = useState(0);
 
   // ---- refs (latest values for async callbacks / global listeners)
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
@@ -110,6 +115,7 @@ export default function App() {
   const deviceStateRef = useRef(deviceState); deviceStateRef.current = deviceState;
   const deviceRef = useRef(null);
   if (!deviceRef.current) deviceRef.current = new DeviceService();
+  const deviceListenersRef = useRef(new Set());
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
   const actionsRef = useRef({});
@@ -518,6 +524,22 @@ export default function App() {
         openFile: async (p) => { const tid = await openPath(String(p || '')); return !!tid; },
         activeFile: () => { const tab = currentTab(); return tab && tab.kind === 'file' && tab.path ? tab.path : ''; },
         recentFiles: () => ((settingsRef.current && settingsRef.current.recentFiles) || []).slice(),
+        device: {
+          connected: () => deviceRef.current.state.status === 'connected',
+          state: () => ({ status: deviceRef.current.state.status, files: (deviceRef.current.state.files || []).slice(), label: deviceRef.current.state.label || '' }),
+          subscribe: (cb) => {
+            if (typeof cb !== 'function') return () => {};
+            deviceListenersRef.current.add(cb);
+            const off = () => deviceListenersRef.current.delete(cb);
+            addDisp(off);
+            return off;
+          },
+          refresh: () => refreshDeviceFiles(),
+          open: (file) => openDeviceFile(file),
+          run: (file) => runDeviceFile(file),
+          rename: (file) => renameDeviceFile(file),
+          remove: (file) => deleteDeviceFile(file),
+        },
       };
       api.workspace = {
         openFileDialog: () => openFileDialog(),
@@ -528,6 +550,12 @@ export default function App() {
         saveActive: () => saveActive(),
         newProject: () => setModal({ type: 'newProject' }),
         connectSim: () => connectSim(),
+        connectSerial: () => connectSerial(),
+        newDeviceFile: (dirPath) => newDeviceFile(dirPath),
+        newDeviceFolder: () => newDeviceFolder(),
+        uploadCurrent: () => uploadCurrent(),
+        openDeviceFile: (file) => openDeviceFile(file),
+        runDeviceFile: (file) => runDeviceFile(file),
         getFileMode: () => ((settingsRef.current && settingsRef.current.fileMode) === 'thonny' ? 'thonny' : 'micro'),
         setFileMode: async (mode) => updateSettings({ fileMode: mode === 'thonny' ? 'thonny' : 'micro' }),
         showPanel: (panelId) => {
@@ -1442,6 +1470,27 @@ export default function App() {
     });
   }
 
+  function newDeviceFile(dirPath) {
+    if (!isConnected()) { addToast('warn', t('设备未连接')); return; }
+    const base = dirPath ? (String(dirPath).endsWith('/') ? dirPath : dirPath + '/') : '/';
+    setModal({
+      type: 'prompt', title: t('新建设备文件'), icon: FilePlus2, label: t('设备路径'), defaultValue: base + 'new_file.py', placeholder: '/main.py 或 /lib/a.py', confirmText: t('创建'),
+      validate: (v) => (/\\/.test(v) ? t('请使用正斜杠 /') : (!String(v || '').trim() ? t('请输入文件名') : '')),
+      onSubmit: async (v) => {
+        const p = v.startsWith('/') ? v : '/' + v;
+        const name = p.slice(p.lastIndexOf('/') + 1);
+        try {
+          await deviceRef.current.uploadFile(p, '', { chunkSize: (settingsRef.current && settingsRef.current.uploadChunkSize) || 4096 });
+          addToast('success', t('已在设备上创建 {path}', { path: p }));
+          await refreshDeviceFiles();
+          await openDeviceFile({ path: p, name });
+        } catch (e) {
+          addToast('error', t('创建失败：') + ((e && e.message) || String(e)));
+        }
+      },
+    });
+  }
+
   function cancelTask(name) {
     cancelFlagsRef.current[name] = true;
   }
@@ -1689,9 +1738,10 @@ export default function App() {
   function buildCommands() {
     const s = settingsRef.current || {};
     const cmds = [];
-    const add = (category, title, run, opts = {}) => cmds.push({ id: `${category}:${title}`, title, category, run, icon: opts.icon, shortcut: opts.shortcut });
+    const add = (category, title, run, opts = {}) => cmds.push({ id: `${category}:${title}`, title: t(title), category: t(category), run, icon: opts.icon, shortcut: opts.shortcut });
     // 文件
     add('文件', '新建文件', () => newUntitled(), { icon: FilePlus2, shortcut: 'Ctrl+N' });
+    add('文件', '新建空白工程…', () => setModal({ type: 'newProject', templateId: 'blank' }), { icon: FilePlus2 });
     add('文件', '新建项目…', () => setModal({ type: 'newProject' }), { icon: FolderPlus });
     add('文件', '打开文件…', openFileDialog, { icon: FileText, shortcut: 'Ctrl+O' });
     add('文件', '打开项目文件夹…', openFolderDialog, { icon: FolderOpen, shortcut: 'Ctrl+Alt+O' });
@@ -1718,6 +1768,7 @@ export default function App() {
     add('视图', '显示设备面板', () => showActivity('device'), { icon: Cpu });
     add('视图', '显示代码片段库', () => showActivity('snippets'), { icon: LayoutGrid });
     add('视图', '显示大纲', () => showActivity('outline'), { icon: ListTree });
+    add('视图', '显示 AI 助手', () => showActivity('ai'), { icon: Sparkles });
     add('视图', `切换到${resolvedTheme === 'dark' ? '亮色' : '暗色'}主题`, toggleTheme, { icon: resolvedTheme === 'dark' ? Sun : Moon });
     add('视图', `${s.wordWrap ? '关闭' : '开启'}自动换行`, () => updateSettings({ wordWrap: !s.wordWrap }), { icon: WrapText });
     add('视图', `${s.minimap ? '隐藏' : '显示'}缩略图`, () => updateSettings({ minimap: !s.minimap }), { icon: Eye });
@@ -1740,6 +1791,7 @@ export default function App() {
     add('设备', '连接串口设备…', connectSerial, { icon: Usb });
     add('设备', '断开设备连接', disconnectDevice, { icon: Unplug });
     add('设备', '刷新设备文件', refreshDeviceFiles, { icon: RefreshCw });
+    add('设备', '新建设备文件', () => newDeviceFile(), { icon: FilePlus2 });
     add('设备', '设备软复位', softReset, { icon: RotateCcw, shortcut: 'Ctrl+Shift+R' });
     add('设备', '上传当前文件到设备', uploadCurrent, { icon: Upload });
     add('设备', '同步项目到设备', syncProject, { icon: FolderSync });
@@ -1923,39 +1975,58 @@ export default function App() {
     },
   };
 
-  // startup
+  // startup: paint the workbench as early as possible, then load plugins / session / toolchain
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [s, inf, tc, tpls] = await Promise.all([
+        const [s, inf] = await Promise.all([
           window.api.app.getSettings(),
-          window.api.app.info(),
-          window.api.tools.get().catch(() => null),
-          window.api.project.templates().catch(() => []),
+          window.api.app.info().catch(() => null),
         ]);
         if (cancelled) return;
         setSettings(s);
         settingsRef.current = s;
         setInfo(inf);
-        setToolchain(tc);
-        setTemplates(tpls || []);
-        try { await reloadPlugins(s.pluginsDisabled || []); } catch (e) { /* ignore plugin errors */ }
-        if (s.restoreSession) {
-          try { await restoreSession(s); } catch (e) { /* ignore restore errors */ }
-        }
-        sessionReadyRef.current = true;
-      } catch (e) {
-        /* ignore startup errors, still reveal UI */
-      }
-      if (!cancelled) {
+        try {
+          const loc = normalizeLocale(s.language) || normalizeLocale(navigator.language) || 'zh-CN';
+          setLocale(loc);
+        } catch (e) { /* ignore */ }
         requestAnimationFrame(() => requestAnimationFrame(() => {
           try { window.api.app.rendererReady(); } catch (e) { /* ignore */ }
         }));
+        // Non-critical data loads after the first frame.
+        window.api.project.templates().then((tpls) => { if (!cancelled && mountedRef.current) setTemplates(tpls || []); }).catch(() => {});
+        window.api.tools.get().then((tc) => { if (!cancelled && mountedRef.current) setToolchain(tc); }).catch(() => {});
+        setTimeout(async () => {
+          if (cancelled) return;
+          try { await reloadPlugins(s.pluginsDisabled || []); } catch (e) { /* ignore plugin errors */ }
+          if (cancelled) return;
+          if (s.restoreSession) {
+            try { await restoreSession(s); } catch (e) { /* ignore restore errors */ }
+          }
+          sessionReadyRef.current = true;
+        }, 24);
+      } catch (e) {
+        if (!cancelled) {
+          requestAnimationFrame(() => { try { window.api.app.rendererReady(); } catch (err) { /* ignore */ } });
+        }
       }
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // language: re-render on locale change, keep settings.language in sync
+  useEffect(() => {
+    const off = onLocaleChange(() => setLocaleTick((x) => x + 1));
+    return () => { try { off(); } catch (e) { /* ignore */ } };
+  }, []);
+  useEffect(() => {
+    if (settings && settings.language) {
+      const loc = normalizeLocale(settings.language);
+      if (loc) setLocale(loc);
+    }
+  }, [settings && settings.language]);
 
   async function restoreSession() {
     let raw = null;
@@ -2009,7 +2080,10 @@ export default function App() {
   useEffect(() => {
     const d = deviceRef.current;
     d.configure({
-      onState: (s) => { if (mountedRef.current) setDeviceState(s); },
+      onState: (s) => {
+        if (mountedRef.current) setDeviceState(s);
+        for (const cb of [...deviceListenersRef.current]) { try { cb(s); } catch (e) { /* ignore */ } }
+      },
       onReplData: (bytes) => {
         if (replSinkRef.current) replSinkRef.current(bytes);
         else {
@@ -2030,7 +2104,7 @@ export default function App() {
       onFiles: () => {},
     });
     mountedRef.current = true;
-    try { window.__mp = { device: deviceRef.current, getTabs: () => tabsRef.current, getEditor: () => editorRef.current }; } catch (e) { /* ignore */ }
+    try { window.__mp = { device: deviceRef.current, getTabs: () => tabsRef.current, getEditor: () => editorRef.current, aiInline: () => getAiInlineDebug() }; } catch (e) { /* ignore */ }
     return () => { mountedRef.current = false; };
   }, []);
 
@@ -2095,11 +2169,24 @@ export default function App() {
     if (settings) { try { window.api.window.setZoom(settings.uiScale || 1); } catch (e) { /* ignore */ } }
   }, [resolvedTheme, settings && settings.style, settings && settings.accent, settings && settings.uiScale]);
 
-  // reduced motion / performance mode
+  // motion level (1 = performance first … 10 = silkiest) + performance mode
   useEffect(() => {
     if (!settings) return;
-    document.documentElement.dataset.reducedMotion = (settings.animations === false || settings.perfMode) ? '1' : '0';
-  }, [settings && settings.animations, settings && settings.perfMode]);
+    const level = Math.max(1, Math.min(10, Number(settings.motion) || (settings.animations === false ? 1 : 7)));
+    const root = document.documentElement;
+    root.dataset.motion = String(settings.perfMode ? 1 : level);
+    root.dataset.motionPref = String(level);
+    root.dataset.reducedMotion = (settings.perfMode || level <= 1) ? '1' : '0';
+  }, [settings && settings.motion, settings && settings.animations, settings && settings.perfMode]);
+
+  // AI inline completion provider
+  useEffect(() => {
+    if (!settings) return;
+    configureAiInline({
+      enabled: !!(settings.aiInlineComplete && settings.aiEnabled !== false && settings.aiBaseUrl && settings.aiApiKey && settings.aiModel),
+      model: settings.aiModel || '',
+    });
+  }, [settings && settings.aiInlineComplete, settings && settings.aiEnabled, settings && settings.aiBaseUrl, settings && settings.aiApiKey, settings && settings.aiModel]);
 
   // file logic mode (provided by system plugin system-thonny): keep active view in sync
   useEffect(() => {
@@ -2287,10 +2374,11 @@ export default function App() {
   function buildMenus() {
     const s = settingsRef.current || {};
     const hasTab = !!activeTab;
-    const mi = (label, icon, shortcut, onClick, extra = {}) => ({ label, icon, shortcut, onClick, ...extra });
+    const mi = (label, icon, shortcut, onClick, extra = {}) => ({ label: t(label), icon, shortcut, onClick, ...extra });
     const menus = [
-      { label: '文件', items: [
+      { label: t('文件'), items: [
         mi('新建文件', FilePlus2, 'Ctrl+N', () => newUntitled()),
+        mi('新建空白工程…', FilePlus2, '', () => setModal({ type: 'newProject', templateId: 'blank' })),
         mi('新建项目…', FolderPlus, '', () => setModal({ type: 'newProject' })),
         mi('打开文件…', FileText, 'Ctrl+O', openFileDialog),
         mi('打开项目文件夹…', FolderOpen, 'Ctrl+Alt+O', openFolderDialog),
@@ -2305,7 +2393,7 @@ export default function App() {
         mi('设置', Settings, 'Ctrl+,', openSettings),
         mi('退出', Power, 'Alt+F4', () => window.api.window.close(), { danger: true }),
       ] },
-      { label: '编辑', items: [
+      { label: t('编辑'), items: [
         mi('撤销', RotateCcw, 'Ctrl+Z', () => editorCmd('undo'), { disabled: !hasTab }),
         mi('重做', RotateCcw, 'Ctrl+Y', () => editorCmd('redo'), { disabled: !hasTab }),
         { sep: true },
@@ -2317,7 +2405,7 @@ export default function App() {
         mi('转到符号…', ListTree, 'Ctrl+Shift+O', openGoToSymbol, { disabled: !hasTab }),
         mi('快速打开文件…', FileSearch, 'Ctrl+P', openQuickOpen),
       ] },
-      { label: '视图', items: [
+      { label: t('视图'), items: [
         mi('命令面板…', Command, 'Ctrl+Shift+P', openCommandPalette),
         { sep: true },
         mi('资源管理器', Files, '', () => showActivity('explorer'), { checked: sidebarVisible && activity === 'explorer' }),
@@ -2325,6 +2413,7 @@ export default function App() {
         mi('设备与模拟器', Cpu, '', () => showActivity('device'), { checked: sidebarVisible && activity === 'device' }),
         mi('代码片段库', LayoutGrid, '', () => showActivity('snippets'), { checked: sidebarVisible && activity === 'snippets' }),
         mi('大纲', ListTree, '', () => showActivity('outline'), { checked: sidebarVisible && activity === 'outline' }),
+        mi('AI 助手', Sparkles, '', () => showActivity('ai'), { checked: sidebarVisible && activity === 'ai' }),
         { sep: true },
         mi('显示侧栏', PanelLeft, 'Ctrl+B', toggleSidebar, { checked: sidebarVisible }),
         mi('显示底部面板', PanelBottom, 'Ctrl+`', togglePanel, { checked: panelVisible }),
@@ -2338,7 +2427,7 @@ export default function App() {
         mi('缩小界面', ZoomOut, 'Ctrl+-', () => zoomStep(-0.1)),
         mi('重置缩放', ZoomIn, 'Ctrl+0', zoomReset),
       ] },
-      { label: '运行', items: [
+      { label: t('运行'), items: [
         mi('在设备上运行', Play, 'F5', () => runOnDevice(), { disabled: !hasTab }),
         mi('运行并保存为 main.py', FileUp, 'Ctrl+F5', () => runOnDevice({ saveAsMain: true }), { disabled: !hasTab }),
         mi('在电脑上运行', Monitor, 'Shift+F5', runOnPc, { disabled: !hasTab }),
@@ -2347,12 +2436,13 @@ export default function App() {
         mi('打开 REPL 终端', Terminal, '', () => { setPanelVisible(true); setPanelTab('repl'); }),
         mi('清空输出', Eraser, '', clearLogs),
       ] },
-      { label: '设备', items: [
+      { label: t('设备'), items: [
         mi('连接内置模拟器', Cpu, '', connectSim, { disabled: deviceState.status === 'connecting' }),
         mi('连接串口设备…', Usb, '', connectSerial, { disabled: deviceState.status === 'connecting' }),
         mi('断开连接', Unplug, '', disconnectDevice, { disabled: deviceState.status !== 'connected' }),
         { sep: true },
         mi('刷新设备文件', RefreshCw, '', refreshDeviceFiles, { disabled: deviceState.status !== 'connected' }),
+        mi('新建设备文件', FilePlus2, '', () => newDeviceFile(), { disabled: deviceState.status !== 'connected' }),
         mi('软复位', RotateCcw, 'Ctrl+Shift+R', softReset, { disabled: deviceState.status !== 'connected' }),
         { sep: true },
         mi('上传当前文件', Upload, '', uploadCurrent, { disabled: deviceState.status !== 'connected' || !hasTab }),
@@ -2363,7 +2453,7 @@ export default function App() {
         mi('固件烧录向导…', Flame, '', () => setModal({ type: 'flash' })),
         mi('重置模拟器文件系统', RotateCcw, '', resetSim),
       ] },
-      { label: '工具', items: [
+      { label: t('工具'), items: [
         mi('设置…', Settings, 'Ctrl+,', openSettings),
         mi('重新检测工具链', Wrench, '', () => detectTools()),
         ...(pluginCmdsRef.current.length ? [
@@ -2376,7 +2466,7 @@ export default function App() {
         { sep: true },
         mi('开发者工具', Bug, '', () => window.api.window.toggleDevTools()),
       ] },
-      { label: '帮助', items: [
+      { label: t('帮助'), items: [
         mi('功能清单', Sparkles, '', () => setModal({ type: 'help', tab: 'features' })),
         mi('快捷键速查', Keyboard, '', () => setModal({ type: 'help', tab: 'shortcuts' })),
         { sep: true },
@@ -2386,7 +2476,7 @@ export default function App() {
     // 插件菜单项（micropilot.ui.addMenuItem）
     const pluginMenus = [...pluginMenuItems].sort((a, b) => (a.order || 100) - (b.order || 100));
     for (const pm of pluginMenus) {
-      const target = menus.find((m) => m.label === pm.menu) || menus.find((m) => m.label === '工具');
+      const target = menus.find((m) => m.label === t(pm.menu)) || menus.find((m) => m.label === t('工具'));
       if (target) target.items.push(mi(pm.label, Puzzle, '', pm.run));
     }
     return menus;
@@ -2398,8 +2488,17 @@ export default function App() {
   if (!settings) {
     return (
       <div className="boot-screen">
-        <span className="spinner" /> 正在加载工作台…
+        <span className="spinner" /> {t('正在加载工作台…')}
       </div>
+    );
+  }
+
+  if (!settings.language) {
+    return (
+      <>
+        <LanguagePicker onPick={(id) => updateSettings({ language: id })} />
+        <Toasts toasts={toasts} onDismiss={dismissToast} />
+      </>
     );
   }
 
@@ -2452,6 +2551,7 @@ export default function App() {
         onRenameFile={renameDeviceFile}
         onDeleteFile={deleteDeviceFile}
         onNewFolder={newDeviceFolder}
+        onNewFile={newDeviceFile}
         onUploadCurrent={uploadCurrent}
         onSyncProject={syncProject}
         onBackup={backupDevice}
@@ -2460,6 +2560,34 @@ export default function App() {
         onResetSim={resetSim}
         hasProject={!!project}
         hasActiveTab={!!activeTab}
+      />
+    );
+  } else if (activity === 'ai') {
+    sidebarBody = (
+      <AiPanel
+        settings={settings}
+        activeTab={activeTab}
+        getSelection={() => {
+          const e = editorRef.current;
+          const cur = currentTab();
+          try { const m = e && e.getModel(); const s = e && e.getSelection(); if (m && s) return { text: m.getValueInRange(s), name: cur ? cur.name : '' }; } catch (err) { /* ignore */ }
+          return { text: '', name: cur ? cur.name : '' };
+        }}
+        insertText={(text) => pluginInsertText(text, false)}
+        replaceSelection={(text) => {
+          const e = editorRef.current;
+          const tab = currentTab();
+          if (e && tab) {
+            try {
+              const m = e.getModel();
+              const s = e.getSelection();
+              if (m && s) { e.executeEdits('ai', [{ range: s, text, forceMoveMarkers: true }]); return true; }
+            } catch (err) { /* ignore */ }
+          }
+          return pluginInsertText(text, false);
+        }}
+        onOpenSettings={() => setModal({ type: 'settings', tab: 'ai' })}
+        onToast={addToast}
       />
     );
   } else if (activity === 'snippets') {
@@ -2495,6 +2623,8 @@ export default function App() {
       onNewProject={() => setModal({ type: 'newProject' })}
       onOpenFile={openFileDialog}
       onConnectSim={connectSim}
+      onConnectSerial={connectSerial}
+      onNewBlank={() => setModal({ type: 'newProject', templateId: 'blank' })}
       onPickTemplate={(id) => setModal({ type: 'newProject', templateId: id })}
       onShowFeatures={() => setModal({ type: 'help', tab: 'features' })}
       onShowShortcuts={() => setModal({ type: 'help', tab: 'shortcuts' })}
@@ -2507,6 +2637,7 @@ export default function App() {
     if (modal.type === 'settings') {
       modalNode = (
         <SettingsModal
+          initialTab={modal.tab || 'appearance'}
           settings={settings}
           toolchain={toolchain}
           info={info}
@@ -2588,7 +2719,7 @@ export default function App() {
           panelVisible={panelVisible}
           panels={visiblePanels}
         />
-        <Sidebar title={activePluginPanel ? activePluginPanel.title : (SIDE_TITLES[activity] || '')} width={sidebarWidth} visible={sidebarVisible} actions={sidebarActions} onResizeStart={startSidebarResize}>
+        <Sidebar title={activePluginPanel ? activePluginPanel.title : (SIDE_TITLES[activity] ? t(SIDE_TITLES[activity]) : '')} width={sidebarWidth} visible={sidebarVisible} actions={sidebarActions} onResizeStart={startSidebarResize}>
           {sidebarBody}
         </Sidebar>
         <div className="main-col">

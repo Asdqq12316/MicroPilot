@@ -1,7 +1,8 @@
 import React from 'react';
 import {
-  Files, Search, Cpu, LayoutGrid, ListTree, Settings, HelpCircle, Terminal, Puzzle,
+  Files, Search, Cpu, LayoutGrid, ListTree, Settings, HelpCircle, Terminal, Puzzle, Sparkles,
 } from '../lib/icons';
+import { t } from '../i18n';
 
 const TOP = [
   { id: 'explorer', label: '资源管理器', icon: Files },
@@ -9,6 +10,7 @@ const TOP = [
   { id: 'device', label: '设备与模拟器', icon: Cpu },
   { id: 'snippets', label: '代码片段库', icon: LayoutGrid },
   { id: 'outline', label: '大纲', icon: ListTree },
+  { id: 'ai', label: 'AI 助手', icon: Sparkles },
 ];
 
 export default function ActivityBar({
@@ -25,7 +27,7 @@ export default function ActivityBar({
             key={it.id}
             data-activity={it.id}
             className={`activity-btn ${active ? 'active' : ''}`}
-            title={it.label}
+            title={t(it.label)}
             onClick={() => onSelect(it.id)}
           >
             <Icon size={20} strokeWidth={1.8} />
@@ -51,13 +53,13 @@ export default function ActivityBar({
         );
       })}
       <div className="activity-spacer" />
-      <button className={`activity-btn ${panelVisible ? 'active-soft' : ''}`} title="切换底部面板 (Ctrl+`)" onClick={onTogglePanel}>
+      <button className={`activity-btn ${panelVisible ? 'active-soft' : ''}`} title={t('切换底部面板') + ' (Ctrl+`)'} onClick={onTogglePanel}>
         <Terminal size={19} strokeWidth={1.8} />
       </button>
-      <button className="activity-btn" title="设置 (Ctrl+,)" onClick={onSettings}>
+      <button className="activity-btn" title={t('设置 (Ctrl+,)')} onClick={onSettings}>
         <Settings size={19} strokeWidth={1.8} />
       </button>
-      <button className="activity-btn" title="帮助与功能清单" onClick={onHelp}>
+      <button className="activity-btn" title={t('帮助与功能清单')} onClick={onHelp}>
         <HelpCircle size={19} strokeWidth={1.8} />
       </button>
     </aside>

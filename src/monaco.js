@@ -475,5 +475,57 @@ const symbolProvider = monaco.languages.registerDocumentSymbolProvider('python',
   },
 });
 
-export { monaco };
 export const providerDisposables = [completionProvider, hoverProvider, signatureProvider, symbolProvider];
+
+// ---------------------------------------------------------------------------
+// AI inline completions (OpenAI-compatible service configured in Settings → AI)
+// ---------------------------------------------------------------------------
+const aiInline = { enabled: false, model: '', lastAt: 0, lastKey: '', lastText: '', lastError: '', count: 0 };
+export function configureAiInline(opts) {
+  if (opts && 'enabled' in opts) aiInline.enabled = !!opts.enabled;
+  if (opts && 'model' in opts) aiInline.model = String(opts.model || '');
+}
+export function getAiInlineDebug() {
+  return { enabled: aiInline.enabled, model: aiInline.model, lastText: aiInline.lastText, lastError: aiInline.lastError, count: aiInline.count };
+}
+const aiInlineProvider = monaco.languages.registerInlineCompletionsProvider({ pattern: '**' }, {
+  async provideInlineCompletions(model, position, _context, token) {
+    if (!aiInline.enabled) return { items: [] };
+    if (typeof window === 'undefined' || !window.api || !window.api.ai) return { items: [] };
+    const now = Date.now();
+    if (now - aiInline.lastAt < 450) return { items: [] };
+    const offset = model.getOffsetAt(position);
+    const full = model.getValue();
+    const prefix = full.slice(Math.max(0, offset - 2000), offset);
+    const suffix = full.slice(offset, offset + 600);
+    if (!prefix.trim()) return { items: [] };
+    aiInline.lastAt = now;
+    try {
+      const res = await window.api.ai.complete({ prefix, suffix, language: model.getLanguageId(), model: aiInline.model || undefined });
+      if (token && token.isCancellationRequested) return { items: [] };
+      let text = String((res && res.text) || '').replace(/\r/g, '');
+      if (!text.trim()) return { items: [] };
+      // Trim text that repeats the end of what the user already typed.
+      const tail = prefix.slice(-Math.min(80, prefix.length));
+      for (let k = Math.min(tail.length, text.length); k >= 6; k--) {
+        if (tail.endsWith(text.slice(0, k))) { text = text.slice(k); break; }
+      }
+      if (!text) return { items: [] };
+      aiInline.lastText = text;
+      aiInline.lastError = '';
+      aiInline.count += 1;
+      return {
+        items: [{
+          insertText: text,
+          range: new monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column),
+        }],
+      };
+    } catch (e) {
+      aiInline.lastError = String((e && e.message) || e);
+      return { items: [] };
+    }
+  },
+  freeInlineCompletions() {},
+});
+
+export { aiInlineProvider };

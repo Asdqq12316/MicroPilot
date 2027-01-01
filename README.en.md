@@ -1,4 +1,4 @@
-[简体中文](README.md) · **English**
+[简体中文](README.md) · [繁體中文](README.zh-TW.md) · **English** · [日本語](README.ja-JP.md) · [한국어](README.ko-KR.md) · [Deutsch](README.de-DE.md) · [Français](README.fr-FR.md) · [Español](README.es-ES.md) · [Português](README.pt-BR.md) · [Русский](README.ru-RU.md)
 
 # MicroPilot
 
@@ -6,7 +6,9 @@ A MicroPython IDE for ESP32 / ESP8266 / RP2040 on Windows x64 — a Thonny alter
 
 Windows 10 / 11 x64 · installer about 132 MB · ships with Python 3.13 and a built-in device simulator, no environment setup needed
 
-[Download 1.4.0](https://github.com/Asdqq12316/MicroPilot/releases/latest) · [Quick start](#quick-start) · [Compared with Thonny](#compared-with-thonny) · [Run from source](#run-from-source) · [中文文档](README.md)
+Current pre-release: **2.3.0 Beta (the last beta on the 2.0 baseline)**
+
+[Download 2.3.0 Beta](https://github.com/Asdqq12316/MicroPilot/releases/tag/v2.3.0-beta) · [Download 1.4.0 stable](https://github.com/Asdqq12316/MicroPilot/releases/tag/v1.4.0) · [Quick start](#quick-start) · [Compared with Thonny](#compared-with-thonny) · [Run from source](#run-from-source) · [中文文档](README.md)
 
 ![MicroPilot MicroPython IDE welcome screen](screenshots/01-welcome.png)
 
@@ -16,6 +18,9 @@ No board required: the built-in device simulator covers connect, REPL, run, uplo
 - Editor: Monaco completion for 20+ MicroPython modules, signature help, hover docs, outline, global search, command palette
 - Project tools: project sync, device backup, firmware flashing wizard, mip package manager, problems panel, autosave, session restore
 - Appearance: dark / light themes, two interface styles (Professional / Vivid), four accent colours, UI zoom
+- AI assistant: built-in chat panel and VS Code-like inline completion; OpenAI-compatible endpoints only (`/chat/completions` and `/models`, Anthropic API not supported); works with cloud services or local servers such as Ollama
+- Languages: 10 UI languages (简体中文 / 繁體中文 / English / 日本語 / 한국어 / Deutsch / Français / Español / Português / Русский), chosen on first launch and applied to the splash screen and every page; README is available in 10 languages too
+- Experience: 10-level motion slider (performance ↔ smooth), blank project, Thonny-style split file manager (This PC + Device files), creating files directly on the device
 - Extensibility: a VS Code-like plugin system (permissions, UI component kit, repair tool) and a local MCP endpoint
 
 ## Compared with Thonny
@@ -30,7 +35,7 @@ No board required: the built-in device simulator covers connect, REPL, run, uplo
 
 ## Quick start
 
-1. Download `MicroPilot-Setup-1.4.0.exe` and install it, or run the portable build.
+1. Download `MicroPilot-Setup-2.3.0-beta.exe` and install it, or run the portable build. Choose your interface language on first launch.
 2. On the welcome screen click "连接内置模拟器" (Connect built-in simulator); no board needed.
 3. Create a project or open a sample, press `F5` to run on the device, `Ctrl + F2` to stop.
 4. With a real board, pick the serial port in the Device & Simulator panel and connect; everything else works the same.
@@ -65,8 +70,8 @@ Get the latest build from [Releases](https://github.com/Asdqq12316/MicroPilot/re
 
 | File | Notes |
 | --- | --- |
-| `MicroPilot-Setup-1.4.0.exe` | Windows installer (NSIS, about 132 MB). Choose the install directory; creates desktop and Start menu shortcuts; uninstall from Windows Settings → Apps or `Uninstall MicroPilot.exe`. |
-| `MicroPilot-Portable-1.4.0.exe` | Single-file portable build (about 171 MB). On first launch the launcher extracts the app to `%LOCALAPPDATA%\MicroPilotPortable\app` (about 25 s); later launches reuse the cache. |
+| `MicroPilot-Setup-2.3.0-beta.exe` | Windows installer (NSIS, about 132 MB). Choose the install directory; creates desktop and Start menu shortcuts; uninstall from Windows Settings → Apps or `Uninstall MicroPilot.exe`. |
+| `MicroPilot-Portable-2.3.0-beta.exe` | Single-file portable build (about 171 MB). On first launch the launcher extracts the app to `%LOCALAPPDATA%\MicroPilotPortable\app` (about 25 s); later launches reuse the cache. |
 | `MicroPilot-CacheCleaner.exe` | Portable cache cleaner (about 70 KB, source in [`tools/`](tools/)). Clears `%LOCALAPPDATA%\MicroPilotPortable`; supports `/S` for silent mode. |
 
 Both main builds bundle the Electron runtime, portable Python 3.13.14, esptool 4.8.1, the simulator, the syntax checker and the MCP stdio bridge. Nothing else needs to be installed. Checksums are listed on each Release page.
@@ -75,11 +80,27 @@ The installer is not code-signed, so Windows SmartScreen may show "Windows prote
 
 **Requirements**: Windows 10 / 11 x64. macOS and Linux need to run from source.
 
-**Versions**: the current stable release is 1.4.0. All changes from 2.1.0 Beta and 2.2.0 Beta are included in 1.3.0 / 1.4.0; the pre-releases are no longer maintained. Source snapshots of `v1.0.0`, `v1.1.0` and `v2.0.0-beta` are archived in [`history/`](history/README.md).
+**Versions**: the latest stable release is 1.4.0; the latest pre-release is **2.3.0 Beta**, the last beta on the 2.0 baseline. It includes everything from 1.4.0 plus the AI assistant, 10 UI languages, the motion slider, blank projects, the Thonny split file manager, creating files on the device and faster startup. Source snapshots of `v1.0.0`, `v1.1.0` and `v2.0.0-beta` are archived in [`history/`](history/README.md).
 
 ## Changelog
 
-**1.4.0** (current stable)
+**2.3.0 Beta** (pre-release · last beta on the 2.0 baseline)
+
+- Fixed all loading spinners (`.spin` / `.spinner` / `.btn-spin`) stopping under performance mode and low motion levels; loading indicators always rotate now.
+- Smoother editor: scrolling, caret blinking and smooth caret animation follow the motion level.
+- New "New blank project" (welcome page, File menu, command palette) that creates only an empty `main.py`.
+- Create files directly on the device from the device panel and the Thonny device file pane; the new file opens for editing right away.
+- New AI assistant panel and AI inline completion (OpenAI-compatible; cloud or local services such as Ollama; Anthropic API not supported). New Settings → AI page: base URL, API key, model, fetch models, test connection, inline completion toggle and timeout.
+- Thonny-style file logic is now a split pane: "This PC" file tree and current folder on top, "Device files" pane below (new file / new folder / upload current file / run / download and open / rename / delete).
+- In the disconnected device page, REPL placeholder and Thonny welcome page, the built-in simulator and serial device entries have equal weight.
+- New 1–10 "Motion level" slider under Settings → Performance to trade performance for smooth animation.
+- 10 UI languages: choose on first launch, the splash screen and every page use the selected language, and it can be changed anytime in Settings; README available in 10 languages.
+- Faster startup: the UI renders first, plugins / session / toolchain load asynchronously, MCP starts in the background, and the minimum splash time is shorter.
+- Feature list now 80 items; Settings has nine sections; version bumped to `2.3.0-beta`.
+
+Full notes: [`docs/release-notes-2.3.0-beta.md`](docs/release-notes-2.3.0-beta.md) (Chinese).
+
+**1.4.0** (latest stable)
 
 - Fixed and hardened the built-in simulator: exit events from an old simulator process no longer reach a new session, so a quick disconnect / reconnect keeps the simulator usable; `sim:start` now waits until the child process is actually ready and reports a clear reason on failure; the handshake retries once on timeout; the outdated "Python not found, set the Python path" message was replaced (Python is bundled).
 - New interface style setting under Settings → Appearance → Interface style: **Professional** (neutral, plain desktop look) and **Vivid** (blue gradients, frosted panels, rounded corners, Inter / JetBrains Mono). Dark / light themes, four accent colours and UI zoom all apply to both styles; the splash screen follows the selected style.
@@ -88,19 +109,19 @@ The installer is not code-signed, so Windows SmartScreen may show "Windows prote
 
 - Pre-rendered UI images (logo and icons are PNGs generated at build time), UI cleanup (neutral grey palette, system fonts, no decorative effects), plugin UI component kit, Thonny-style file logic system plugin, local MCP endpoint, performance settings, VS Code-like plugin system, portable cache cleaner.
 
-Full notes: [`docs/release-notes-1.4.0.md`](docs/release-notes-1.4.0.md) (Chinese), [`docs/release-notes-1.3.0.md`](docs/release-notes-1.3.0.md) (Chinese).
+Full notes for 1.4.0 and 1.3.0: [`docs/release-notes-1.4.0.md`](docs/release-notes-1.4.0.md), [`docs/release-notes-1.3.0.md`](docs/release-notes-1.3.0.md) (Chinese).
 
 > Plugin system: plugin manifests, the permission model and host APIs may still change in future releases. Pin `apiVersion` and watch the release notes; if a plugin breaks after an upgrade, use Settings → Plugins → Repair tool to enter safe mode and disable or remove it.
 
 ## Features
 
-70 features, all working; the same list is available in the app under Help → Feature list. Main groups:
+80 features, all working; the same list is available in the app under Help → Feature list. Main groups:
 
-- **Interface (13)**: splash with real staged progress, frameless window, dark / light themes, accent colours and UI zoom, Professional / Vivid styles, pre-rendered UI images, resizable panels, five-view activity bar, status bar, welcome page, unified notifications and confirm dialogs, in-app feature list and shortcut reference.
-- **Projects and files (12)**: folder-as-project, file operations, tabbed editing, save / save as / save all, reopen closed tab, session restore, recent projects, new project wizard, drag and drop, external change reload, Thonny file logic system plugin, one-click switch of file logic.
-- **Editing (16)**: Monaco editor, MicroPython completion, import-aware completion, signature help, hover docs, snippets and searchable snippet library, live syntax check, problems panel, outline and go-to-symbol, quick open, command palette, project-wide search, go-to-line, editor options, autosave.
-- **Device and simulator (13)**: built-in simulator, real serial connection, staged connect progress, Raw REPL and Raw-Paste, device info panel, device file manager, upload current file, sync project, backup device files, run script, run and save as `main.py`, stop / interrupt / soft reset, interactive REPL terminal.
-- **Toolchain and runtime (16)**: run script on PC, output panel, firmware flashing wizard, mip package manager, toolchain detection, settings center, full shortcut set, simulator reset, exit guard and single instance, MCP endpoint, MCP config export and built-in tutorial, performance settings, plugin system, plugin permissions and repair tool, plugin UI component kit, portable cache cleaner.
+- **Interface (16)**: splash with real staged progress, frameless window, dark / light themes, accent colours and UI zoom, Professional / Vivid styles, pre-rendered UI images, resizable panels, six-view activity bar (with AI assistant), status bar, welcome page, unified notifications and confirm dialogs, in-app feature list and shortcut reference, 10-level motion slider, 10-language UI, loading spinner fix.
+- **Projects and files (14)**: folder-as-project, file operations, tabbed editing, save / save as / save all, reopen closed tab, session restore, recent projects, new project wizard (with blank template), new blank project, drag and drop, external change reload, Thonny file logic system plugin, Thonny-style split file manager (This PC + Device pane), one-click switch of file logic.
+- **Editing (18)**: Monaco editor, MicroPython completion, import-aware completion, signature help, hover docs, snippets and searchable snippet library, live syntax check, problems panel, outline and go-to-symbol, quick open, command palette, project-wide search, go-to-line, editor options, autosave, AI code assistant (OpenAI-compatible), AI inline completion.
+- **Device and simulator (15)**: built-in simulator, real serial connection, staged connect progress, Raw REPL and Raw-Paste, device info panel, device file manager, create files directly on the device, equal connection entries, upload current file, sync project, backup device files, run script, run and save as `main.py`, stop / interrupt / soft reset, interactive REPL terminal.
+- **Toolchain and runtime (17)**: run script on PC, output panel, firmware flashing wizard, mip package manager, toolchain detection, settings center (nine sections), faster startup, full shortcut set, simulator reset, exit guard and single instance, MCP endpoint, MCP config export and built-in tutorial, performance settings, plugin system, plugin permissions and repair tool, plugin UI component kit, portable cache cleaner.
 
 ## Zero-dependency setup
 
@@ -143,7 +164,7 @@ npm run dev
 # 6. end-to-end test (Playwright drives a real Electron window)
 npm run test:e2e
 
-# 7. feature test (UI images / MCP / performance / plugins / system plugin / interface style / simulator, 24 steps)
+# 7. feature test (UI images / MCP / performance / plugins / system plugin / AI / languages / motion / simulator, 25 steps)
 npm run test:features
 ```
 
@@ -259,10 +280,10 @@ MP_E2E_EXE=release/win-unpacked/MicroPilot.exe MP_E2E_SHOTS=/tmp/mp-shots npm ru
 MP_E2E_EXE="C:/Users/<user>/AppData/Local/Programs/MicroPilot/MicroPilot.exe" MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
 
 # portable build
-MP_E2E_EXE=release/MicroPilot-Portable-1.4.0.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
+MP_E2E_EXE=release/MicroPilot-Portable-2.3.0-beta.exe MP_E2E_SHOTS=/tmp/mp-shots npm run test:e2e
 ```
 
-`npm run test:features` runs 24 steps covering pre-rendered UI images, MCP handshake and tools, editor and device file access, running code, the stdio bridge, MCP config export and tutorial, MCP enable / disable and port change, performance settings and status bar metrics, example plugin install / commands / UI hooks / enable / disable / uninstall, UI kit sidebar panel, folder install, permission trimming and sandbox, static scan blocking risky plugins, the repair tool, zip install from a local HTTP server, the `system-thonny` system plugin, Professional / Vivid style tokens in dark and light themes, and simulator quick reconnect with a working REPL.
+`npm run test:features` runs 25 steps covering pre-rendered UI images, MCP handshake and tools, editor and device file access, running code, the stdio bridge, MCP config export and tutorial, MCP enable / disable and port change, performance settings and status bar metrics, example plugin install / commands / UI hooks / enable / disable / uninstall, UI kit sidebar panel, folder install, permission trimming and sandbox, static scan blocking risky plugins, the repair tool, zip install from a local HTTP server, the `system-thonny` system plugin (including the split This PC + device panes), motion slider and loading spinner (still rotating at level 1), 10-language switch, AI assistant against a local mock OpenAI-compatible server (models / chat / complete / test connection, Anthropic endpoint rejected), blank project template, new file on device, Professional / Vivid style tokens in dark and light themes, and simulator quick reconnect with a working REPL.
 
 ```bash
 npm run test:features
@@ -271,7 +292,7 @@ MP_FEATURE_EXE=release/win-unpacked/MicroPilot.exe node scripts/feature-test.mjs
 
 ## Data and uninstall
 
-- Settings live in `settings.json` in the user data directory (interface style, theme, fonts, indentation, baud rate, custom Python path, recent projects, `perfMode` / `animations` / `lintDebounce` / `watcherInterval` / `perfShowStats`, `mcpEnabled` / `mcpPort`, `pluginsDisabled` / `pluginsSafeMode`, ...).
+- Settings live in `settings.json` in the user data directory (interface style, theme, fonts, indentation, baud rate, custom Python path, recent projects, `language`, `motion` (1–10) / `perfMode` / `animations` / `lintDebounce` / `watcherInterval` / `perfShowStats`, `aiEnabled` / `aiBaseUrl` / `aiApiKey` / `aiModel` / `aiInlineComplete` / `aiTimeoutMs`, `mcpEnabled` / `mcpPort`, `pluginsDisabled` / `pluginsSafeMode`, ...).
 - The simulator file system is in `simulator_fs/` and can be cleared from the device panel (Reset simulator).
 - Plugins live in `plugins/`, private plugin storage in `plugin-data/`, quarantined plugins in `plugins-quarantine/`, audit log in `plugin-audit.log`.
 - Uninstalling keeps user data by default; delete `%APPDATA%\MicroPilot` to remove everything.
@@ -283,7 +304,7 @@ Bugs and feature requests: open an [issue](https://github.com/Asdqq12316/MicroPi
 
 ## Keywords
 
-MicroPython IDE, MicroPython editor, Thonny alternative, ESP32 IDE, ESP8266 editor, RP2040, ESP32 development tool, device simulator, serial REPL, firmware flashing, mip package manager, Windows IDE, Chinese UI
+MicroPython IDE, MicroPython editor, Thonny alternative, ESP32 IDE, ESP8266 editor, RP2040, ESP32 development tool, device simulator, serial REPL, firmware flashing, mip package manager, AI completion, OpenAI-compatible, multilingual, Windows IDE
 
 ## License
 

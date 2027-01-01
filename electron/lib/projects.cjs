@@ -6,6 +6,20 @@ const { app } = require('electron');
 
 const TEMPLATES = [
   {
+    id: 'blank',
+    name: '空白工程',
+    tagline: '仅 main.py · 从零开始',
+    description: '只包含一个空的 main.py，不添加任何示例代码，适合从零编写自己的程序。',
+    color: '#64748b',
+    entry: 'main.py',
+    files: {
+      'main.py': `# MicroPilot 空白工程
+# 在这里编写你的 MicroPython 代码
+
+`,
+    },
+  },
+  {
     id: 'blink',
     name: 'LED 闪烁',
     tagline: 'GPIO 输出 · 入门首选',

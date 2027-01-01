@@ -59,6 +59,38 @@ async function health(base, timeoutMs = 15000) {
   throw new Error(`无法连接 ${base}/health：${lastErr}`);
 }
 
+function startMockAi() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        res.setHeader('Content-Type', 'application/json');
+        if (req.method === 'GET' && /\/models/.test(req.url)) {
+          res.end(JSON.stringify({ data: [{ id: 'mock-model' }, { id: 'mock-coder' }] }));
+          return;
+        }
+        if (req.method === 'POST' && /\/chat\/completions/.test(req.url)) {
+          let parsed = {};
+          try { parsed = JSON.parse(body || '{}'); } catch (e) { parsed = {}; }
+          const msgs = Array.isArray(parsed.messages) ? parsed.messages : [];
+          const all = msgs.map((m) => String((m && m.content) || '')).join('\n');
+          const isInline = /completion engine|code_before_cursor/i.test(all);
+          const content = isInline ? 'print("mock completion")' : 'mock reply from local server';
+          res.end(JSON.stringify({ id: 'mock', model: parsed.model || 'mock-model', choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }], usage: { total_tokens: 10 } }));
+          return;
+        }
+        res.statusCode = 404;
+        res.end(JSON.stringify({ error: { message: 'not found' } }));
+      });
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port;
+      resolve({ base: 'http://127.0.0.1:' + port + '/v1', close: () => new Promise((r) => server.close(() => r())) });
+    });
+  });
+}
+
 const app = await electron.launch({
   ...(exePath ? { executablePath: exePath, args: [] } : { args: ['.'] }),
   cwd: root,
@@ -107,11 +139,21 @@ const runPalette = async (query) => {
   await main.locator('.palette input').press('Enter');
 };
 
-try {
+const acceptLanguage = async () => {
+  await main.waitForFunction(() => !!document.querySelector('.lang-picker') || !!document.querySelector('.app-shell'), null, { timeout: 30000 });
+  if (await main.locator('.lang-picker').count()) {
+    const n = await main.locator('.lp-item').count();
+    if (n < 10) throw new Error('language picker should list 10 languages, got ' + n);
+    await main.locator('[data-lang-confirm]').click();
+  }
   await main.waitForSelector('.app-shell', { timeout: 25000 });
+};
+
+try {
+  await acceptLanguage();
   await main.evaluate(() => localStorage.clear());
   await main.reload();
-  await main.waitForSelector('.app-shell', { timeout: 25000 });
+  await acceptLanguage();
   await main.waitForTimeout(1000);
   for (let i = 0; i < 40; i++) {
     const st = await main.evaluate(() => window.api.mcp.status()).catch(() => null);
@@ -323,11 +365,17 @@ try {
     await main.waitForTimeout(350);
     s = await getSettings();
     if (s.watcherInterval !== 0) throw new Error('watcherInterval not persisted: ' + s.watcherInterval);
-    // 动画关闭
-    await main.locator('.set-row', { hasText: '界面动画与过渡' }).locator('.switch').click();
+    // 动效等级滑条拉到最低（性能优先）
+    await main.waitForSelector('[data-motion-range]');
+    await main.locator('[data-motion-range]').evaluate((el) => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(el, '1');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await main.waitForTimeout(350);
     s = await getSettings();
-    if (s.animations !== false) throw new Error('animations not persisted');
+    if (s.motion !== 1 || s.animations !== false) throw new Error('motion level not persisted: ' + JSON.stringify({ motion: s.motion, animations: s.animations }));
   });
 
   await step('Perf: status bar shows memory stats; clear output cache works', async () => {
@@ -337,7 +385,7 @@ try {
     await closeSettings();
     await main.waitForFunction(() => !(document.querySelector('.output-list')?.innerText || '').includes('mcp hello'), null, { timeout: 5000 });
     // 恢复默认，避免影响后续测试
-    await main.evaluate(() => window.api.app.setSettings({ perfMode: false, animations: true, lintDebounce: 520, watcherInterval: 2600, perfShowStats: false }));
+    await main.evaluate(() => window.api.app.setSettings({ perfMode: false, motion: 7, animations: true, lintDebounce: 520, watcherInterval: 2600, perfShowStats: false }));
     await main.waitForTimeout(400);
   });
 
@@ -580,9 +628,14 @@ try {
       await main.locator('.activity-btn[data-activity="plugin:thonny-files"]').click();
     }
     await main.waitForSelector('.plugin-panel-host .tf-panel', { timeout: 6000 });
-    const roots = await main.locator('.plugin-panel-host .tf-tree > div').count();
+    if (!(await main.locator('.plugin-panel-host .tf-section.pc').count()) || !(await main.locator('.plugin-panel-host .tf-section.dev').count())) {
+      throw new Error('thonny panel should have This PC section on top and device section below');
+    }
+    const devTxt = await main.locator('.plugin-panel-host .tf-section.dev').innerText();
+    if (!/设备文件/.test(devTxt)) throw new Error('device pane missing: ' + devTxt.slice(0, 120));
+    const roots = await main.locator('.plugin-panel-host .tf-section.pc .tf-tree > div').count();
     if (roots < 2) throw new Error('this pc roots missing: ' + roots);
-    await main.locator('.plugin-panel-host .tf-row').first().click();
+    await main.locator('.plugin-panel-host .tf-section.pc .tf-row').first().click();
     await main.waitForFunction(() => document.querySelectorAll('.plugin-panel-host .tf-row').length > 1, null, { timeout: 6000 });
     const s2 = await getSettings();
     if (!Array.isArray(s2.recentFiles) || !s2.recentFiles.some((r) => /main\.py$/.test(r.path))) throw new Error('recentFiles not recorded: ' + JSON.stringify(s2.recentFiles));
@@ -624,6 +677,138 @@ try {
     const s3 = await getSettings();
     if (s3.fileMode !== 'micro') throw new Error('fileMode not restored: ' + s3.fileMode);
     if (!(await main.locator('.activity-btn[data-activity="explorer"]').isVisible())) throw new Error('explorer should be visible in micro mode');
+  });
+
+  await step('2.3: motion slider, language switch, AI assistant (mock OpenAI), blank project, device new file', async () => {
+    // ---- motion slider (1..10) & spinner stays animated at level 1
+    await openSettings();
+    await gotoTab('性能');
+    await main.waitForSelector('[data-motion-range]');
+    const setRange = async (v) => {
+      await main.locator('[data-motion-range]').evaluate((el, val) => {
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(el, String(val));
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, v);
+    };
+    await setRange(1);
+    await main.waitForFunction(() => document.documentElement.dataset.motion === '1' && document.documentElement.dataset.reducedMotion === '1', null, { timeout: 5000 });
+    const spin = await main.evaluate(() => {
+      const el = document.createElement('span');
+      el.className = 'spinner';
+      document.body.appendChild(el);
+      const cs = getComputedStyle(el);
+      const r = { d: cs.animationDuration, n: cs.animationName };
+      el.remove();
+      return r;
+    });
+    if (spin.n !== 'spin' || spin.d === '0.001ms' || spin.d === '0s') throw new Error('spinner broken at motion level 1: ' + JSON.stringify(spin));
+    await setRange(10);
+    await main.waitForFunction(() => document.documentElement.dataset.motion === '10' && document.documentElement.dataset.reducedMotion === '0', null, { timeout: 5000 });
+    const mv = await main.locator('[data-motion-val]').innerText();
+    if (!/10 \/ 10/.test(mv)) throw new Error('motion value not shown: ' + mv);
+    const sMotion = await getSettings();
+    if (Number(sMotion.motion) !== 10) throw new Error('motion not persisted: ' + sMotion.motion);
+
+    // ---- language switch (10 languages) live updates the UI
+    await gotoTab('界面语言');
+    await main.waitForSelector('.lang-grid .lang-opt');
+    const langCount = await main.locator('.lang-grid .lang-opt').count();
+    if (langCount !== 10) throw new Error('expected 10 languages, got ' + langCount);
+    await main.locator('[data-set-lang="en-US"]').click();
+    await main.waitForFunction(() => document.documentElement.lang === 'en-US' && document.querySelector('.activity-btn[data-activity="explorer"]')?.title === 'Explorer', null, { timeout: 6000 });
+    const enNav = await main.locator('.set-nav-item').first().innerText();
+    if (!/Appearance/.test(enNav)) throw new Error('settings nav not translated: ' + enNav);
+    await main.locator('[data-set-lang="zh-CN"]').click();
+    await main.waitForFunction(() => document.documentElement.lang === 'zh-CN' && document.querySelector('.activity-btn[data-activity="explorer"]')?.title === '资源管理器', null, { timeout: 6000 });
+
+    // ---- AI assistant settings (anti-Anthropic notice + OpenAI-compatible endpoint)
+    await gotoTab('AI 助手');
+    await main.waitForSelector('[data-ai-anti]');
+    const anti = await main.locator('[data-ai-anti]').innerText();
+    if (!/反对Anthropic/.test(anti)) throw new Error('anti-Anthropic notice missing: ' + anti);
+    const mock = await startMockAi();
+    try {
+      await main.locator('[data-ai-base]').fill(mock.base);
+      await main.locator('[data-ai-key]').fill('sk-test-local');
+      await main.locator('[data-ai-model]').fill('mock-model');
+      await main.waitForTimeout(500);
+      const sAi = await getSettings();
+      if (sAi.aiBaseUrl !== mock.base || sAi.aiApiKey !== 'sk-test-local' || sAi.aiModel !== 'mock-model') throw new Error('AI settings not persisted: ' + JSON.stringify({ b: sAi.aiBaseUrl, m: sAi.aiModel }));
+      await main.locator('[data-ai-models]').click();
+      await main.waitForSelector('.ai-models .chip', { timeout: 8000 });
+      const modelsTxt = await main.locator('.ai-models').innerText();
+      if (!/mock-model/.test(modelsTxt)) throw new Error('model list missing: ' + modelsTxt);
+      await main.locator('[data-ai-test]').click();
+      await main.waitForFunction(() => /已连接 AI 服务/.test(document.querySelector('[data-ai-msg]')?.innerText || ''), null, { timeout: 8000 });
+      const chat = await main.evaluate(() => window.api.ai.chat({ messages: [{ role: 'user', content: 'hi' }] }));
+      if (!chat || !/mock reply/.test(chat.text || '')) throw new Error('AI chat failed: ' + JSON.stringify(chat));
+      const comp = await main.evaluate(() => window.api.ai.complete({ prefix: 'import time\n', suffix: '', language: 'python' }));
+      if (!comp || !/mock completion/.test(comp.text || '')) throw new Error('AI complete failed: ' + JSON.stringify(comp));
+      try {
+        await main.waitForFunction(() => window.__mp && window.__mp.aiInline && window.__mp.aiInline().enabled === true, null, { timeout: 5000 });
+      } catch (e) {
+        const dbg = await main.evaluate(async () => ({
+          mp: !!window.__mp,
+          ai: window.__mp && window.__mp.aiInline ? window.__mp.aiInline() : null,
+          s: await window.api.app.getSettings(),
+        }));
+        throw new Error('aiInline not enabled: ' + JSON.stringify({ mp: dbg.mp, ai: dbg.ai, aiEnabled: dbg.s.aiEnabled, aiInlineComplete: dbg.s.aiInlineComplete, aiBaseUrl: dbg.s.aiBaseUrl, aiModel: dbg.s.aiModel, hasKey: !!dbg.s.aiApiKey }));
+      }
+      // Anthropic endpoints must be rejected
+      await main.locator('[data-ai-base]').fill('https://api.anthropic.com/v1');
+      await main.waitForTimeout(400);
+      const antiErr = await main.evaluate(() => window.api.ai.chat({ messages: [{ role: 'user', content: 'hi' }] }).then(() => '').catch((e) => String(e.message || e)));
+      if (!/反对Anthropic/.test(antiErr)) throw new Error('Anthropic endpoint should be rejected: ' + antiErr);
+      await main.locator('[data-ai-base]').fill(mock.base);
+      await main.waitForTimeout(400);
+    } finally {
+      await main.locator('[data-ai-base]').fill('');
+      await main.locator('[data-ai-key]').fill('');
+      await main.locator('[data-ai-model]').fill('');
+      await main.waitForTimeout(300);
+      await mock.close();
+    }
+    await closeSettings();
+
+    // ---- AI panel in the activity bar
+    await main.locator('.activity-btn[title="AI 助手"]').click();
+    await main.waitForSelector('.ai-panel');
+    const aiPanelTxt = await main.locator('.ai-panel').innerText();
+    if (!/反对Anthropic/.test(aiPanelTxt)) throw new Error('AI panel notice missing: ' + aiPanelTxt.slice(0, 120));
+
+    // ---- blank project template
+    const tpls = await main.evaluate(() => window.api.project.templates());
+    if (!tpls.some((x) => x.id === 'blank')) throw new Error('blank template missing');
+    await main.evaluate((dir) => window.api.project.create({ templateId: 'blank', name: 'blank_proj', parentDir: dir }), tmpDir);
+    const blankPath = path.join(tmpDir, 'blank_proj', 'main.py');
+    if (!fs.existsSync(blankPath)) throw new Error('blank project main.py missing');
+    if (/Pin\(|while True|print\(/.test(fs.readFileSync(blankPath, 'utf8'))) throw new Error('blank template should not include sample code');
+
+    // ---- create a file directly on the device from the device panel
+    await main.locator('.activity-btn[data-activity="device"]').click();
+    await main.waitForTimeout(500);
+    if (!(await main.locator('.dev-card').count())) {
+      const heroBtn = main.locator('.dev-connect-btns .btn').first();
+      if (await heroBtn.count()) { await heroBtn.click(); await main.waitForSelector('.dev-card', { timeout: 25000 }); }
+    }
+    await main.locator('.dfh-actions .icon-btn[title="新建设备文件"]').click();
+    await main.waitForSelector('.modal input.input');
+    await main.locator('.modal input.input').fill('/auto_new.py');
+    await main.locator('.modal-foot .btn.primary').click();
+    await main.waitForFunction(() => document.body.innerText.includes('已在设备上创建 /auto_new.py'), null, { timeout: 15000 });
+    await main.waitForTimeout(900);
+    const dfiles = await main.evaluate(() => ((window.__mp && window.__mp.device && window.__mp.device.state && window.__mp.device.state.files) || []).map((f) => f.path));
+    if (!dfiles.some((x) => /auto_new\.py$/.test(x))) throw new Error('new device file missing: ' + JSON.stringify(dfiles));
+    const disc = main.locator('.dev-footer-tools .btn', { hasText: '断开连接' });
+    if (await disc.count()) { await disc.first().click().catch(() => {}); await main.waitForTimeout(500); }
+    // 恢复默认动效等级，避免影响后续主题测试
+    await openSettings();
+    await gotoTab('性能');
+    await main.waitForSelector('[data-motion-range]');
+    await setRange(7);
+    await closeSettings();
   });
 
   await step('Theme: switch between 专业 and 绚丽 styles (dark & light)', async () => {
@@ -685,14 +870,15 @@ try {
       await disc.first().click();
       await main.waitForSelector('.dev-hero', { timeout: 10000 });
     }
-    await main.waitForSelector('.dev-connect-btns .btn.primary', { timeout: 10000 });
-    await main.locator('.dev-connect-btns .btn.primary').click();
+    await main.waitForSelector('.dev-connect-btns .btn', { timeout: 10000 });
+    if ((await main.locator('.dev-connect-btns .btn').count()) < 2) throw new Error('simulator and serial connect buttons should have equal prominence');
+    await main.locator('.dev-connect-btns .btn').first().click();
     await main.waitForSelector('.dev-card', { timeout: 25000 });
     await main.waitForTimeout(120);
     // 立即断开并重连：旧 Python 进程在 stop() 后 400ms 被回收，它的退出事件不能误伤新会话
     await main.locator('.dev-footer-tools .btn', { hasText: '断开连接' }).click();
-    await main.waitForSelector('.dev-connect-btns .btn.primary', { timeout: 8000 });
-    await main.locator('.dev-connect-btns .btn.primary').click();
+    await main.waitForSelector('.dev-connect-btns .btn', { timeout: 8000 });
+    await main.locator('.dev-connect-btns .btn').first().click();
     await main.waitForSelector('.dev-card', { timeout: 25000 });
     await main.waitForTimeout(1300);
     if (!(await main.locator('.dev-card').count()) || (await main.locator('.dev-hero').count())) {

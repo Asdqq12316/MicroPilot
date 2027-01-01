@@ -118,6 +118,12 @@ contextBridge.exposeInMainWorld('api', {
     onInvoke: (cb) => on('mcp:invoke', cb),
     reply: (id, payload) => ipcRenderer.send('mcp:reply', { id, ...(payload || {}) }),
   },
+  ai: {
+    status: () => invoke('ai:status'),
+    models: () => invoke('ai:models'),
+    chat: (payload) => invoke('ai:chat', payload),
+    complete: (payload) => invoke('ai:complete', payload),
+  },
   plugins: {
     list: () => invoke('plugins:list'),
     installSample: () => invoke('plugins:install-sample'),

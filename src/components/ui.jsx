@@ -5,6 +5,7 @@ import logoBlue from '../assets/logo-blue.png';
 import logoViolet from '../assets/logo-violet.png';
 import logoEmerald from '../assets/logo-emerald.png';
 import logoAmber from '../assets/logo-amber.png';
+import { t } from '../i18n';
 
 const LOGOS = { blue: logoBlue, violet: logoViolet, emerald: logoEmerald, amber: logoAmber };
 
@@ -45,7 +46,7 @@ export function Modal({ title, icon: Icon, danger, size = 'md', onClose, childre
           <div className="modal-title">{title}</div>
           {headExtra}
           {onClose && (
-            <button className="modal-close" onClick={onClose} disabled={closeDisabled} title="关闭 (Esc)">
+            <button className="modal-close" onClick={onClose} disabled={closeDisabled} title={t('关闭 (Esc)')}>
               <X size={16} />
             </button>
           )}

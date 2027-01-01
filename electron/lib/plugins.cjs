@@ -221,8 +221,8 @@ function list() {
 const SYSTEM_THONNY_MANIFEST = {
   id: SYSTEM_THONNY_ID,
   name: 'Thonny 文件逻辑',
-  version: '2.2.0',
-  description: '系统自带插件：提供 Thonny 风格的文件逻辑——「此电脑」文件树、最近文件与 Thonny 欢迎页，可在 设置 → 外观 中切换。',
+  version: '2.3.0',
+  description: '系统自带插件：提供 Thonny 风格的文件逻辑——上方「此电脑」文件树与下方「设备文件」窗格，可直接在本地与设备上新建、运行、重命名和删除文件，可在 设置 → 外观 中切换。',
   author: 'MicroPilot',
   main: 'index.js',
   apiVersion: '2',
@@ -230,9 +230,9 @@ const SYSTEM_THONNY_MANIFEST = {
   permissions: ['commands', 'editor', 'ui', 'settings', 'filesystem', 'notifications', 'output'],
 };
 
-const SYSTEM_THONNY_SOURCE = `// MicroPilot 系统插件：Thonny 文件逻辑（2.2）
-// 由 MicroPilot 自动安装，不可卸载。提供「此电脑」文件树、最近文件与 Thonny 欢迎页，
-// 并通过设置项 fileMode（micro / thonny）切换界面布局。
+const SYSTEM_THONNY_SOURCE = `// MicroPilot 系统插件：Thonny 文件逻辑（2.3）
+// 由 MicroPilot 自动安装，不可卸载。左侧上方为「此电脑」文件树，下方为「设备文件」窗格，
+// 可直接在本地与设备上新建、运行、重命名和删除文件，并通过设置项 fileMode（micro / thonny）切换布局。
 module.exports = {
   activate(micropilot) {
     const K = micropilot.ui.kit;
@@ -254,12 +254,56 @@ module.exports = {
       return i > 0 ? s.slice(0, i) : s;
     };
 
-    // ---- 左侧「此电脑」文件树 ----
+    // ---- 下方「设备文件」窗格 ----
+    function DevicePane(props) {
+      const dev = props.dev || { status: 'disconnected', files: [], label: '' };
+      const connected = dev.status === 'connected';
+      const files = dev.files || [];
+      const dapi = fsx.device || {};
+
+      const head = h('div', { className: 'tf-section-head' },
+        h('b', null, '设备文件'),
+        h('span', { className: 'tf-badge ' + (connected ? 'on' : 'off') }, connected ? (dev.label || '已连接') : '未连接'),
+        h('span', { className: 'grow' }),
+        h(K.IconButton, { title: '刷新设备文件', icon: 'refresh', disabled: !connected, onClick: () => { if (dapi.refresh) dapi.refresh(); } }));
+
+      if (!connected) {
+        return h('div', { className: 'tf-section dev' }, head,
+          h('div', { className: 'tf-dev-empty' },
+            h('b', null, '设备尚未连接'),
+            h('div', null, '连接设备后即可在这里查看、运行和管理设备上的文件。'),
+            h('div', { className: 'tf-dev-actions', style: { justifyContent: 'center', borderBottom: 'none', background: 'transparent', paddingTop: 10 } },
+              h(K.Button, { size: 'sm', icon: 'cpu', onClick: () => { if (ws.connectSim) ws.connectSim(); } }, '连接内置模拟器'),
+              h(K.Button, { size: 'sm', icon: 'usb', onClick: () => { if (ws.connectSerial) ws.connectSerial(); } }, '连接串口设备…'))));
+      }
+
+      const actions = h('div', { className: 'tf-dev-actions' },
+        h(K.Button, { size: 'sm', icon: 'filePlus', onClick: () => { if (ws.newDeviceFile) ws.newDeviceFile(); } }, '新建文件'),
+        h(K.Button, { size: 'sm', icon: 'folderPlus', onClick: () => { if (ws.newDeviceFolder) ws.newDeviceFolder(); } }, '新建目录'),
+        h(K.Button, { size: 'sm', icon: 'upload', onClick: () => { if (ws.uploadCurrent) ws.uploadCurrent(); } }, '上传当前文件'));
+
+      const rows = files.length
+        ? files.map((f) => h('div', { key: f.path, className: 'tf-row', title: f.path },
+          h('span', { className: 'tf-chev' }),
+          h('span', { className: 'tf-ic' + (f.isDir ? ' dir' : '') }, h(K.Glyph, { name: f.isDir ? 'folder' : 'code', size: 14 })),
+          h('span', { className: 'tf-name', onClick: () => { if (!f.isDir && dapi.open) dapi.open(f); } }, f.name),
+          h('span', { className: 'tf-acts' },
+            f.isDir ? null : h(K.IconButton, { title: '在设备上运行', icon: 'play', onClick: () => { if (dapi.run) dapi.run(f); } }),
+            f.isDir ? null : h(K.IconButton, { title: '下载并打开', icon: 'download', onClick: () => { if (dapi.open) dapi.open(f); } }),
+            h(K.IconButton, { title: '重命名', icon: 'pencil', onClick: () => { if (dapi.rename) dapi.rename(f); } }),
+            h(K.IconButton, { title: f.isDir ? '删除目录' : '删除', icon: 'trash', onClick: () => { if (dapi.remove) dapi.remove(f); } }))))
+        : h('div', { className: 'tf-dev-empty' }, '设备上还没有文件。点击上方按钮新建文件或上传当前文件。');
+
+      return h('div', { className: 'tf-section dev' }, head, actions, h('div', { className: 'tf-tree' }, rows));
+    }
+
+    // ---- 上方「此电脑」文件树 + 下方设备窗格 ----
     function FilesPanel() {
       const [roots, setRoots] = useState([]);
       const [expanded, setExpanded] = useState({});
       const [children, setChildren] = useState({});
       const [activeFile, setActiveFile] = useState('');
+      const [dev, setDev] = useState({ status: 'disconnected', files: [], label: '' });
       const [err, setErr] = useState('');
 
       const loadRoots = useCallback(async () => {
@@ -271,12 +315,29 @@ module.exports = {
           setErr(String((e && e.message) || e));
         }
       }, []);
-      useEffect(() => { loadRoots(); }, [loadRoots]);
+
+      const syncDev = useCallback(() => {
+        try { setDev(fsx.device.state()); } catch (e) { /* ignore */ }
+      }, []);
+
+      useEffect(() => { loadRoots(); syncDev(); }, [loadRoots, syncDev]);
+
       useEffect(() => {
-        const t = setInterval(() => {
+        let off = null;
+        try {
+          if (fsx.device && fsx.device.subscribe) {
+            off = fsx.device.subscribe((s) => {
+              try { setDev({ status: s.status, files: s.files || [], label: s.label || '' }); } catch (e) { /* ignore */ }
+            });
+          }
+        } catch (e) { /* ignore */ }
+        const timer = setInterval(() => {
           try { setActiveFile(String(fsx.activeFile() || '')); } catch (e) { /* ignore */ }
         }, 700);
-        return () => clearInterval(t);
+        return () => {
+          clearInterval(timer);
+          if (typeof off === 'function') off();
+        };
       }, []);
 
       const toggle = async (node) => {
@@ -300,6 +361,7 @@ module.exports = {
         }
         setChildren(next);
         await loadRoots();
+        if (fsx.device && fsx.device.refresh) { try { await fsx.device.refresh(); } catch (e) { /* ignore */ } }
       };
       const openFile = async (node) => {
         try { await fsx.openFile(node.path); } catch (e) { micropilot.notify.error(String((e && e.message) || e)); }
@@ -327,16 +389,23 @@ module.exports = {
               : h('div', { className: 'tf-note', style: { paddingLeft: pad + 20 } }, '空文件夹')) : null);
       };
 
-      return h('div', { className: 'tf-panel' },
-        h('div', { className: 'tf-head' },
-          h('b', null, '此电脑'),
-          h('span', { className: 'grow' }),
-          h('button', { className: 'icon-btn sm', title: '打开文件…', onClick: () => ws.openFileDialog() }, h(K.Glyph, { name: 'file', size: 13 })),
-          h('button', { className: 'icon-btn sm', title: '新建文件', onClick: () => ws.newUntitled() }, h(K.Glyph, { name: 'plus', size: 13 })),
-          h('button', { className: 'icon-btn sm', title: '刷新', onClick: refresh }, h(K.Glyph, { name: 'refresh', size: 13 }))),
-        err ? h('div', { className: 'tf-note' }, '读取失败：' + err) : null,
-        h('div', { className: 'tf-tree' }, roots.map((r) => renderNode(Object.assign({ isDir: true }, r), 0))),
-        h('div', { className: 'tf-note' }, 'Thonny 文件逻辑：直接打开本地文件，不需要项目文件夹；运行前会自动保存当前文件。'));
+      const activeDir = activeFile ? dirname(activeFile) : '';
+
+      return h('div', { className: 'tf-panel tf-split' },
+        h('div', { className: 'tf-section pc' },
+          h('div', { className: 'tf-section-head' },
+            h('b', null, '此电脑'),
+            h('span', { className: 'tf-badge' }, '本地'),
+            h('span', { className: 'grow' }),
+            h(K.IconButton, { title: '打开文件…', icon: 'file', onClick: () => { if (ws.openFileDialog) ws.openFileDialog(); } }),
+            h(K.IconButton, { title: '新建文件', icon: 'filePlus', onClick: () => { if (ws.newUntitled) ws.newUntitled(); } }),
+            h(K.IconButton, { title: '刷新', icon: 'refresh', onClick: refresh })),
+          h('div', { className: 'tf-path' },
+            h(K.Glyph, { name: 'monitor', size: 12 }),
+            h('span', { className: 'tf-path-text', title: activeDir }, activeDir || '未打开本地文件')),
+          err ? h('div', { className: 'tf-note' }, '读取失败：' + err) : null,
+          h('div', { className: 'tf-tree' }, roots.map((r) => renderNode(Object.assign({ isDir: true }, r), 0)))),
+        h(DevicePane, { dev }));
     }
 
     // ---- Thonny 风格欢迎页 ----
@@ -360,12 +429,13 @@ module.exports = {
         h('div', { className: 'tw-inner' },
           h('div', { className: 'tw-head' },
             h('h1', null, 'MicroPilot · Thonny 文件模式'),
-            h('p', null, '直接打开与编辑本地文件，不依赖项目文件夹。左侧「此电脑」可浏览磁盘与常用文件夹；运行前会自动保存当前文件。')),
+            h('p', null, '直接打开与编辑本地文件，不依赖项目文件夹。左侧「此电脑」浏览本地目录，下方管理设备文件；运行前会自动保存当前文件。')),
           h('div', { className: 'tw-actions' },
-            h(K.Button, { variant: 'primary', size: 'sm', icon: 'file', onClick: () => ws.openFileDialog() }, '打开文件…'),
-            h(K.Button, { size: 'sm', icon: 'plus', onClick: () => ws.newUntitled() }, '新建文件'),
-            h(K.Button, { size: 'sm', icon: 'save', onClick: () => ws.saveActive() }, '保存当前文件'),
-            h(K.Button, { size: 'sm', icon: 'cpu', onClick: () => ws.connectSim() }, '连接内置模拟器')),
+            h(K.Button, { size: 'sm', icon: 'file', onClick: () => { if (ws.openFileDialog) ws.openFileDialog(); } }, '打开文件…'),
+            h(K.Button, { size: 'sm', icon: 'filePlus', onClick: () => { if (ws.newUntitled) ws.newUntitled(); } }, '新建文件'),
+            h(K.Button, { size: 'sm', icon: 'save', onClick: () => { if (ws.saveActive) ws.saveActive(); } }, '保存当前文件'),
+            h(K.Button, { size: 'sm', icon: 'cpu', onClick: () => { if (ws.connectSim) ws.connectSim(); } }, '连接内置模拟器'),
+            h(K.Button, { size: 'sm', icon: 'usb', onClick: () => { if (ws.connectSerial) ws.connectSerial(); } }, '连接串口设备…')),
           h('div', { className: 'tw-recent' },
             h('div', { className: 'tw-recent-head' }, '最近文件'),
             recent.length
@@ -375,8 +445,8 @@ module.exports = {
                 h(K.Glyph, { name: 'code', size: 14 }),
                 h('span', { className: 'tf-name' }, r.name || basename(r.path)),
                 h('small', null, dirname(r.path))))
-              : h('div', { className: 'tf-note' }, '还没有最近打开的文件。点击「打开文件…」或从左侧「此电脑」选择文件。')),
-          h('div', { className: 'tw-note' }, '可在「设置 → 外观 → 文件逻辑」切回 MicroPilot 布局。Thonny 文件模式下资源管理器与全局搜索被隐藏，文件树以「此电脑」方式展示。')));
+              : h('div', { className: 'tf-note' }, '还没有最近打开的文件。点击「打开文件…」或从上方「此电脑」选择文件。')),
+          h('div', { className: 'tw-note' }, '可在「设置 → 外观 → 文件逻辑」切回 MicroPilot 布局。Thonny 文件模式下资源管理器与全局搜索被隐藏，左侧上方为「此电脑」文件树，下方为设备文件窗格。')));
     }
 
     micropilot.ui.registerSidebarPanel({
@@ -405,6 +475,7 @@ module.exports = {
     });
   },
 };
+
 `;
 
 function ensureSystem() {

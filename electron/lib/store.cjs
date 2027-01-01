@@ -31,6 +31,17 @@ const DEFAULTS = {
   // 性能优化设置
   perfMode: false,
   animations: true,
+  // 动效等级：1（性能优先，仅保留必要的旋转指示）.. 10（最丝滑）
+  motion: 7,
+  // 界面语言（首次启动时选择；空字符串表示尚未选择）
+  language: '',
+  // AI 助手（OpenAI 兼容接口；不支持 Anthropic）
+  aiEnabled: true,
+  aiBaseUrl: '',
+  aiApiKey: '',
+  aiModel: '',
+  aiInlineComplete: true,
+  aiTimeoutMs: 60000,
   lintDebounce: 520,
   watcherInterval: 2600,
   perfShowStats: false,
@@ -61,6 +72,16 @@ function init() {
   if (!Array.isArray(cache.recentFiles)) cache.recentFiles = [];
   if (cache.fileMode !== 'thonny') cache.fileMode = 'micro';
   if (cache.style !== 'vivid') cache.style = 'professional';
+  const m = Number(cache.motion);
+  if (!Number.isFinite(m)) cache.motion = cache.animations === false ? 1 : 7;
+  cache.motion = Math.max(1, Math.min(10, Math.round(Number(cache.motion) || 7)));
+  if (typeof cache.language !== 'string') cache.language = '';
+  if (typeof cache.aiBaseUrl !== 'string') cache.aiBaseUrl = '';
+  if (typeof cache.aiApiKey !== 'string') cache.aiApiKey = '';
+  if (typeof cache.aiModel !== 'string') cache.aiModel = '';
+  if (typeof cache.aiInlineComplete !== 'boolean') cache.aiInlineComplete = true;
+  if (typeof cache.aiEnabled !== 'boolean') cache.aiEnabled = true;
+  if (typeof cache.aiTimeoutMs !== 'number') cache.aiTimeoutMs = 60000;
   return cache;
 }
 

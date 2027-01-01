@@ -6,6 +6,7 @@ import {
   Files, Folder, FolderOpen, FileText, FileCode2, Cpu, Settings, Search, Play, Square, Save, Plus, X,
   RefreshCw, Trash2, Puzzle, Monitor, HardDrive, Download, Upload, Info, Check, AlertTriangle,
   ChevronRight, ChevronDown, Terminal, Clock, List as ListIcon, BookOpen, Package, Wrench, Link2, Eye, Copy,
+  Pencil, FilePlus2, FolderPlus, Usb,
 } from './icons';
 
 const h = React.createElement;
@@ -16,7 +17,7 @@ const ICONS = {
   refresh: RefreshCw, trash: Trash2, puzzle: Puzzle, monitor: Monitor, drive: HardDrive, download: Download,
   upload: Upload, info: Info, check: Check, warning: AlertTriangle, chevronRight: ChevronRight,
   chevronDown: ChevronDown, terminal: Terminal, clock: Clock, list: ListIcon, book: BookOpen, package: Package,
-  wrench: Wrench, link: Link2, eye: Eye, copy: Copy,
+  wrench: Wrench, link: Link2, eye: Eye, copy: Copy, pencil: Pencil, filePlus: FilePlus2, folderPlus: FolderPlus, usb: Usb,
 };
 
 export function Glyph({ name, size = 14, ...rest }) {

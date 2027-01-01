@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Minus, Square, Copy, X, Search } from '../lib/icons';
 import { Logo } from './ui';
+import { t } from '../i18n';
 
 export default function TitleBar({ menus, title, onPalette }) {
   const [open, setOpen] = useState(null);
@@ -67,18 +68,18 @@ export default function TitleBar({ menus, title, onPalette }) {
         ))}
       </nav>
       <div className="tb-center">
-        <button className="cmd-trigger" onClick={onPalette} title="命令面板 (Ctrl+Shift+P)">
+        <button className="cmd-trigger" onClick={onPalette} title={t('命令面板 (Ctrl+Shift+P)')}>
           <Search size={13} />
-          <span className="ct-text">{title ? `${title} — 搜索命令、文件与符号` : '搜索命令、文件与符号'}</span>
+          <span className="ct-text">{title ? t('{name} — 搜索命令、文件与符号', { name: title }) : t('搜索命令、文件与符号')}</span>
           <kbd>Ctrl+Shift+P</kbd>
         </button>
       </div>
       <div className="tb-right">
-        <button className="title-btn" onClick={() => window.api.window.minimize()} title="最小化"><Minus size={15} /></button>
-        <button className="title-btn" onClick={() => window.api.window.toggleMaximize()} title={maximized ? '向下还原' : '最大化'}>
+        <button className="title-btn" onClick={() => window.api.window.minimize()} title={t('最小化')}><Minus size={15} /></button>
+        <button className="title-btn" onClick={() => window.api.window.toggleMaximize()} title={maximized ? t('向下还原') : t('最大化')}>
           {maximized ? <Copy size={13} /> : <Square size={13} />}
         </button>
-        <button className="title-btn close" onClick={() => window.api.window.close()} title="关闭"><X size={16} /></button>
+        <button className="title-btn close" onClick={() => window.api.window.close()} title={t('关闭')}><X size={16} /></button>
       </div>
     </header>
   );
